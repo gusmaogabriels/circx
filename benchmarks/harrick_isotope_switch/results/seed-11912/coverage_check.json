@@ -1,0 +1,95 @@
+{
+  "seed": 11912,
+  "designs": {
+    "GC+MS": {
+      "replicates": 256,
+      "boundary_count": 0,
+      "max_multistart_chi2_spread": 3.296918293926865e-12,
+      "k_rmse": 0.0008997573993562984,
+      "hessian": {
+        "covered": 239,
+        "valid": 256
+      },
+      "jtj": {
+        "covered": 240,
+        "valid": 256
+      },
+      "profile": {
+        "covered": 239,
+        "valid": 256
+      }
+    },
+    "GC+IR": {
+      "replicates": 256,
+      "boundary_count": 0,
+      "max_multistart_chi2_spread": 2.2737367544323206e-12,
+      "k_rmse": 0.002132373715585444,
+      "hessian": {
+        "covered": 248,
+        "valid": 256
+      },
+      "jtj": {
+        "covered": 247,
+        "valid": 256
+      },
+      "profile": {
+        "covered": 246,
+        "valid": 256
+      }
+    },
+    "GC+MS+IR": {
+      "replicates": 256,
+      "boundary_count": 0,
+      "max_multistart_chi2_spread": 2.1600499167107046e-12,
+      "k_rmse": 0.0007807473450227949,
+      "hessian": {
+        "covered": 242,
+        "valid": 256
+      },
+      "jtj": {
+        "covered": 242,
+        "valid": 256
+      },
+      "profile": {
+        "covered": 242,
+        "valid": 256
+      }
+    },
+    "GC+IR early": {
+      "replicates": 256,
+      "boundary_count": 0,
+      "max_multistart_chi2_spread": 2.8990143619012088e-12,
+      "k_rmse": 0.0032789637332867575,
+      "hessian": {
+        "covered": 244,
+        "valid": 256
+      },
+      "jtj": {
+        "covered": 245,
+        "valid": 256
+      },
+      "profile": {
+        "covered": 244,
+        "valid": 256
+      }
+    },
+    "GC+IR late": {
+      "replicates": 256,
+      "boundary_count": 0,
+      "max_multistart_chi2_spread": 4.718003765447065e-12,
+      "k_rmse": 0.0070477632799384755,
+      "hessian": {
+        "covered": 251,
+        "valid": 256
+      },
+      "jtj": {
+        "covered": 252,
+        "valid": 256
+      },
+      "profile": {
+        "covered": 247,
+        "valid": 256
+      }
+    }
+  }
+}

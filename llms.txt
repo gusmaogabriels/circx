@@ -1,0 +1,16 @@
+# circx
+
+circx 0.1.0 provides numerical integration and constraints in JAX.
+[Source repository](https://github.com/gusmaogabriels/circx)
+
+- docs/source/getting_started.md: running a general ODE
+- docs/source/interface.md: actual Python API and fixed-grid result contract
+- docs/source/agents.md: CLI commands, registered JSON inputs and output files
+- docs/source/verification.md: numerical qualification limits
+
+[GitHub's read-only MCP endpoint](https://api.githubcopilot.com/mcp/x/repos/readonly)
+Search for `repo:gusmaogabriels/circx` and read `docs/source/agents.md` for the CLI workflow.
+
+Start with `circx capabilities`. Run `circx skill` for the bundled diagnostic and issue-reporting workflow. Inspect `circx schema` for registered models
+and run `circx validate INPUT.json` before execution. Numerical simulations
+run locally with Python or `circx simulate`.

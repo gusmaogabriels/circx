@@ -1,0 +1,8 @@
+name: qualify distribution without publishing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    uses: ./.github/workflows/ci.yml

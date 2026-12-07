@@ -1,0 +1,42 @@
+{
+  "gas": [
+    0.4210526315789474,
+    0.4736842105263158,
+    0.10526315789473685
+  ],
+  "coverages": [
+    0.22749999999999998,
+    0.65,
+    0.1225
+  ],
+  "directed_rate_constants": [
+    0.18878205128205128,
+    0.014999999999999996,
+    0.23116594435275759,
+    0.1,
+    0.1046573845366096,
+    2.0026324348022798e-06
+  ],
+  "steady_directional_rates": [
+    0.018083333333333333,
+    0.009749999999999998,
+    0.005667291666666667,
+    0.001500625,
+    0.00833334424372754,
+    1.0910394205656365e-08
+  ],
+  "generating_parameters": {
+    "ln_kdes": -4.199705077879927,
+    "logit_CO_coverage": 0.6190392084062236,
+    "logit_CO_conversion": -1.3862943611198906,
+    "ln_gas_residence_s": 2.5257286443082556,
+    "MS_delay_s": 1.6,
+    "ln_IR_gain": 0.0
+  },
+  "source": "benchmarks/harrick_isotope_switch/results",
+  "source_sha256": {
+    "results.json": "e0992fb459790ba6d1966e28da3e1df1fac0d30ef96ee9ae631cb9b5499c3f96",
+    "observations.csv": "b9c399f17301caef36396da1c5ae87bfc7b81c6606c6984a5bda8bd8e0eea6e8",
+    "state_trajectories.csv": "3a718c68af414c675bda4914dec93925fe72b75e0962c0b9975381dcfd31d6a7"
+  }
+}

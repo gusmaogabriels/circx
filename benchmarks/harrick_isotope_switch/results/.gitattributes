@@ -1,0 +1,2 @@
+# Preserve the archived CSV bytes used by the forward-model fixtures.
+*.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol

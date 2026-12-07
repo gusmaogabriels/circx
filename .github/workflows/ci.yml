@@ -1,0 +1,182 @@
+name: validation
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  repository-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the proposed repository layout
+        run: python3 scripts/check_layout.py
+  extent-proofs:
+    needs: repository-layout
+    uses: ./.github/workflows/extent-proofs.yml
+  distribution:
+    needs: repository-layout
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build 'twine>=7' ruff
+      - run: ruff check src tests scripts
+      - name: Build the wheel from the source distribution
+        run: |
+          python -m build
+          python -m twine check dist/*
+          python scripts/check_distribution.py dist
+          (cd examples/validation && sha256sum -c SHA256SUMS)
+          (cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circx-distribution
+          path: dist/
+          if-no-files-found: error
+  package-and-tests:
+    needs: distribution
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: '3.11'}
+          - {os: ubuntu-latest, python: '3.12'}
+          - {os: macos-15, python: '3.12'}
+    env:
+      JAX_ENABLE_X64: '1'
+      JAX_PLATFORMS: cpu
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: circx-distribution
+          path: dist
+      - name: Check distribution digests
+        working-directory: dist
+        run: shasum -a 256 -c SHA256SUMS
+      - run: |
+          wheels=(dist/*.whl)
+          python -m pip install "${wheels[0]}[test]" -c requirements/validation.txt
+      - run: python scripts/check_artifact.py
+      - name: Run the full installed-package test suite
+        run: python -m benchmarks.release.full_suite --output qualification/tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-${{ matrix.os }}-python-${{ matrix.python }}
+          path: qualification/tests/
+          if-no-files-found: error
+  catalytic-pde:
+    needs: distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      JAX_ENABLE_X64: '1'
+      JAX_PLATFORMS: cpu
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: circx-distribution
+          path: dist
+      - name: Check distribution digests
+        working-directory: dist
+        run: shasum -a 256 -c SHA256SUMS
+      - run: python -m pip install dist/*.whl -c requirements/validation.txt pounce-solver==0.17.0 discopt==0.12.0
+      - run: python scripts/check_artifact.py
+      - name: Compare transient gas and surface profiles and likelihood derivatives
+        run: |
+          python benchmarks/release/pulsed_co/run.py --output qualification/pulsed-co
+          python benchmarks/release/pulsed_co/report.py --results qualification/pulsed-co
+      - name: Check the same forward calculation with JAX JIT disabled
+        env:
+          JAX_DISABLE_JIT: '1'
+        run: python benchmarks/release/pulsed_co/no_jit.py --output qualification/pulsed-co
+      - name: Separate axial mesh error from time integration error
+        run: python benchmarks/release/pulsed_co/spatial_refinement.py --output qualification/pulsed-co/axial-grid
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pulsed-co
+          path: qualification/pulsed-co/
+          if-no-files-found: error
+  external-comparisons:
+    needs: distribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      JAX_ENABLE_X64: '1'
+      JAX_PLATFORMS: cpu
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: circx-distribution
+          path: dist
+      - name: Check distribution digests
+        working-directory: dist
+        run: shasum -a 256 -c SHA256SUMS
+      - run: python -m pip install dist/*.whl -c requirements/validation.txt scikit-sundae==1.2.0 pounce-solver==0.17.0 discopt==0.12.0 mpmath==1.3.0
+      - run: python scripts/check_artifact.py
+      - run: python -m benchmarks.release.run --sweep --output qualification/trajectories.json
+      - run: python -m benchmarks.release.upstream --output qualification/upstream.json
+      - name: Recompute the 548 K CSTR reference from both initial surface states
+        run: python benchmarks/release/cstr_548_reference.py | tee qualification/cstr-548-oracle.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: external-comparisons
+          path: qualification/
+          if-no-files-found: error
+  documentation:
+    needs: repository-layout
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r docs/requirements.txt
+      - run: python -m sphinx -n -W --keep-going -b html docs/source build/docs
+  main-checks:
+    name: circx main checks
+    if: ${{ always() }}
+    needs: [repository-layout, distribution, package-and-tests, catalytic-pde, external-comparisons, documentation, extent-proofs]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every validation job to succeed
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$JOBS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$JOBS"

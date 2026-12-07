@@ -1,0 +1,14 @@
+{
+  "cells": 4,
+  "length": 1.0,
+  "porosity": 0.4,
+  "superficial_velocity": 0.24,
+  "dispersion": 0.06,
+  "site_capacity": 0.25,
+  "end_time": 6.0,
+  "steps": [16, 32, 64, 128],
+  "curvature_steps": 32,
+  "sigma": 0.001,
+  "rates": [800.0, 120.0, 5.0, 0.8, 9.0, 1.5, 12.0, 0.4, 7.0, 0.7],
+  "rate_names": ["CO adsorption","CO desorption","O2 adsorption","O2 desorption","O2* dissociation","O* recombination","surface oxidation","CO2* cleavage","CO2 desorption","CO2 adsorption"]
+}

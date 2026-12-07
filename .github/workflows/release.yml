@@ -1,0 +1,32 @@
+name: publish qualified GitHub release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: github-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qualify:
+    uses: ./.github/workflows/ci.yml
+  github-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && github.event.repository.visibility == 'public' && github.repository == 'gusmaogabriels/circx'
+    needs: qualify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: circx-distribution
+          path: dist
+      - name: Publish the qualified wheel, source distribution and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash scripts/publish_github_release.sh

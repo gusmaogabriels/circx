@@ -1,0 +1,55 @@
+"""CIRCX: Coupled Integration, Reduction, and Constraints in JAX.
+
+Discovery and schema validation do not initialize JAX. Numerical entry points
+are imported when requested. The historical ``solve`` remains the PSSH PFR
+solver. Use ``simulate`` for the ODE and semi-explicit index-one DAE problem interface.
+"""
+from importlib import import_module
+from ._version import __version__
+
+_EXPORTS = {
+    "DAEProblem": ("._api", "DAEProblem"),
+    "make_lumped_source": (".mkm.extent_reduction", "make_lumped_source"),
+    "replay_rate_lumping": (".mkm.extent_reduction", "replay_rate_lumping"),
+    "extent_balance": (".mkm.extent_reduction", "extent_balance"),
+    "fit_rate_lumping": (".mkm.extent_reduction", "fit_rate_lumping"),
+    "make_partition_screen": (".mkm.partition_screen", "make_partition_screen"),
+    "chemical_dae": (".mkm.chemical_dae", "chemical_dae"),
+    "make_manifold_stepper": (".mkm.manifold_steps", "make_manifold_stepper"),
+    "ODEProblem": ("._api", "ODEProblem"),
+    "BackwardEuler": ("._api", "BackwardEuler"),
+    "simulate": ("._api", "simulate"),
+    "capabilities": (".discovery", "capabilities"),
+    "input_schema": (".specs", "input_schema"),
+    "validate_spec": (".specs", "validate_spec"),
+    "solve": (".mkm.reactors.circx_integrator", "solve"),
+    "warmstart_y0": (".mkm.reactors.circx_integrator", "warmstart_y0"),
+    "pssh": (".mkm.pssh", "pssh"),
+    "model": (".mkm.model", "model"),
+    "Mechanism": (".mkm.mechanism", "Mechanism"),
+    "pssh_xl_fast": (".mkm.pssh_fast", "pssh_xl_fast"),
+    "pssh_xl_auto": (".mkm.pssh_auto", "pssh_xl_auto"),
+    "pssh_xl_adjoint": (".mkm.pssh_adjoint", "pssh_xl_adjoint"),
+    "power_law": (".mkm.rates", "power_law"),
+    "arrhenius": (".mkm.rates", "arrhenius"),
+    "lhhw": (".mkm.rates", "lhhw"),
+    "reactor": (".mkm.reactors.base", "reactor"),
+    "pfr": (".mkm.reactors.pfr", "pfr"),
+    "cstr": (".mkm.reactors.cstr", "cstr"),
+    **{name: (".compilation_cache", name) for name in (
+        "enable_compilation_cache", "compilation_cache_dir", "default_cache_dir", "cache_stats")},
+}
+__all__ = ["__version__", *_EXPORTS]
+
+
+def __getattr__(name):
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module, attribute = _EXPORTS[name]
+    value = getattr(import_module(module, __name__), attribute)
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__))

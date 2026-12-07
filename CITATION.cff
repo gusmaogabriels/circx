@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use circx in your research, please cite the software version you used."
+type: software
+title: "circx: Coupled Integration, Reduction, and Constraints in JAX"
+authors:
+  - family-names: Gusmão
+    given-names: Gabriel S.
+version: "0.1.0"
+license: MIT

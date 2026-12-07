@@ -1,0 +1,53 @@
+
+:root{--ink:#242d32;--muted:#606a70;--line:#d9dfe1;--teal:#295f73;--brown:#845a37}
+.wy-nav-content{max-width:1180px;background:white}.wy-nav-content-wrap{background:#f6f7f8}
+.wy-side-nav-search{background:#f5f6f7;color:#242d32;border-bottom:1px solid #d9dfe1}
+.wy-side-nav-search>a{color:#242d32;font:600 27px Georgia,serif}.wy-nav-side{background:#f5f6f7}
+.wy-menu-vertical a{color:#465159}.wy-menu-vertical a:hover{background:#e5e9eb}
+.wy-menu-vertical header,.wy-menu-vertical p.caption{color:#295f73}
+.wy-menu-vertical li.current>a{border:0;background:#e6ebee}.wy-menu-vertical li.current{background:#fff}
+.rst-content h1,.rst-content h2,.rst-content h3{font-family:Georgia,'Times New Roman',serif;color:#242d32;font-weight:500}
+.rst-content h1{font-size:32px}.rst-content h2{font-size:24px}.rst-content p{line-height:1.75}
+.rst-content .math{overflow-x:auto;overflow-y:hidden}.rst-content .math .eqno{float:right;margin-left:18px}
+.rst-content table.docutils{width:100%;font-size:14px}.rst-content table.docutils td{white-space:normal;vertical-align:top}
+.rst-content .coupling-figure .math{overflow:visible}
+/* Two inputs → one rate vector → two balances, with evolution shown separately. */
+.coupling-figure{margin:28px 0 22px;padding:0;border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.figure-heading{display:flex;align-items:baseline;gap:14px;padding:12px 0;font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.figure-heading>span{color:var(--muted)}
+.figure-heading>b{font-weight:600}
+.figure-heading>span:last-child{margin-left:auto;font-size:11px}
+.figure-scroll{overflow-x:auto;scrollbar-width:thin}
+.coupling-drawing{display:block;width:100%;min-width:920px;height:auto}
+.coupling-drawing .gas-line{stroke:var(--teal)}
+.coupling-drawing .surface-line{stroke:var(--brown)}
+.coupling-drawing .parameter-line{stroke:#7d878d}
+.coupling-drawing .feedback-line{stroke-width:1.1;stroke-dasharray:5 5;opacity:.75}
+.coupling-drawing .gas-text{fill:var(--teal);color:var(--teal)}
+.coupling-drawing .surface-text{fill:var(--brown);color:var(--brown)}
+.coupling-drawing .feedback-label{font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.rate-outline{fill:#fbfcfc;stroke:#7d898f;stroke-width:1}
+.figure-state,.figure-rate,.figure-balance,.figure-parameters,.figure-operator{text-align:center;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.figure-state>span,.figure-rate>span,.figure-balance>span,.figure-parameters>span{display:block;font-size:13px;font-weight:500}
+.figure-state .katex-display{font-size:1.4em;margin:12px 0}
+.figure-rate .katex-display{font-size:1.1em;margin:15px 0}
+.figure-balance .katex-display{font-size:1.04em;margin:12px 0}
+.figure-balance small{display:block;font-size:11px;color:var(--muted)}
+.figure-parameters>span{font-size:11px;color:var(--muted)}
+.figure-parameters .katex-display{font-size:1em;margin:7px 0}
+.figure-operator{background:#fff}
+.figure-operator .katex-display{margin:5px 0;font-size:1.1em}
+.coupling-figure figcaption{font:13px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:12px 0 18px;color:var(--muted);max-width:1040px}
+.coupling-figure figcaption>b{font-weight:600;color:var(--ink)}
+.coupling-reading{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin:22px 0 30px}
+.coupling-reading>div>span{font-size:12px;font-weight:650}
+.coupling-reading p{font-size:14px;line-height:1.7;margin-top:7px}
+.figure-pan-note{display:none}
+
+.coupling-drawing mjx-container[display="true"]{margin:12px 0!important}
+.figure-rate mjx-container{font-size:94%!important}.figure-state mjx-container{font-size:135%!important}
+.figure-balance mjx-container{font-size:105%!important}.figure-parameters mjx-container{font-size:100%!important}
+.figure-operator mjx-container{font-size:115%!important}
+.coupling-figure{margin-left:0;margin-right:0}
+@media(max-width:768px){.coupling-drawing{min-width:960px}.figure-heading{flex-wrap:wrap}.figure-heading>span:last-child{margin-left:0}}
+@media print{.coupling-drawing{min-width:0}.coupling-figure{break-inside:avoid}.figure-scroll{overflow:visible}}

@@ -1,0 +1,22 @@
+name: extent reduction proofs
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: c44e0c8ee63ca166450922a373c7409c5d26b00b
+          path: .proof-mathlib
+          persist-credentials: false
+      - name: Install the Lean toolchain manager
+        run: sudo apt-get update -qq && sudo apt-get install -y elan
+      - name: Check continuous-time and algebraic theorems
+        run: bash benchmarks/verification/extent_reduction/check.sh .proof-mathlib

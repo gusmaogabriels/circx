@@ -1,0 +1,929 @@
+{
+  "_schema": 2,
+  "certify": {
+    "co2": {
+      "ccspax_conv": {
+        "CH3OH": 0.0439,
+        "CO": 1.0,
+        "CO2": 0.4643,
+        "H2": 0.1467,
+        "H2O": -0.0139
+      },
+      "max_diff_vs_ccspax": 0.000988,
+      "rk4_converged": true,
+      "rk4_reference": {
+        "CH3OH": 0.044,
+        "CO": 1.0,
+        "CO2": 0.464,
+        "H2": 0.1477,
+        "H2O": -0.0139
+      }
+    },
+    "ethylene": {
+      "ccspax_conv": {
+        "C2H4": 0.353,
+        "C2H4O": 0.0747,
+        "CH3CHO": 0.0054,
+        "CO2": 0.1927,
+        "H2O": 0.1927,
+        "O2": 0.6583
+      },
+      "max_diff_vs_ccspax": 2.18e-05,
+      "rk4_converged": true,
+      "rk4_reference": {
+        "C2H4": 0.353,
+        "C2H4O": 0.0747,
+        "CH3CHO": 0.0054,
+        "CO2": 0.1927,
+        "H2O": 0.1927,
+        "O2": 0.6583
+      }
+    }
+  },
+  "mkm": {
+    "co2_hydrogenation_pfr": {
+      "casadi_idas": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "solver_failure"
+      },
+      "ccspax": {
+        "conv": {
+          "CH3OH": 0.044,
+          "CO": 1.0,
+          "CO2": 0.4638,
+          "H2": 0.1468,
+          "H2O": -0.0139
+        },
+        "max_pssh": 0.000351,
+        "ok": true,
+        "status": "success"
+      },
+      "cspax_auto": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "skipped"
+      },
+      "cspax_fast": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "skipped"
+      },
+      "cspax_grad": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "skipped"
+      },
+      "diffrax_kvaerno5": {
+        "conv": {
+          "CH3OH": 0.0268,
+          "CO": 0.8401,
+          "CO2": 0.0004,
+          "H2": 0.0781,
+          "H2O": 0.0001
+        },
+        "max_pssh": 20.8,
+        "ok": true,
+        "status": "success"
+      },
+      "diffrax_kvaerno5_psshrhs": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "solver_failure"
+      },
+      "julia_kencarp4_projected": {
+        "conv": {
+          "CH3OH": 0.0442,
+          "CO": 1.0,
+          "CO2": 0.4724,
+          "H2": 0.1486,
+          "H2O": -0.0142
+        },
+        "max_pssh": 41500.0,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_qndf": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "timeout"
+      },
+      "julia_qndf_projected": {
+        "conv": {
+          "CH3OH": 0.03,
+          "CO": 0.9995,
+          "CO2": 0.0,
+          "H2": 0.0869,
+          "H2O": -0.0
+        },
+        "max_pssh": 1710.0,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_qndf_psshrhs": {
+        "conv": {
+          "CH3OH": 0.0236,
+          "CO": 0.7824,
+          "CO2": -0.0,
+          "H2": 0.0682,
+          "H2O": 0.0004
+        },
+        "max_pssh": 0.000597,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_radau": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "timeout"
+      },
+      "julia_radauiia5_projected": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "timeout"
+      },
+      "julia_radauiia5_psshrhs": {
+        "conv": {
+          "CH3OH": 0.0301,
+          "CO": 0.9995,
+          "CO2": -0.0001,
+          "H2": 0.087,
+          "H2O": 0.0007
+        },
+        "max_pssh": 0.00402,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_rodas5": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "timeout"
+      },
+      "julia_rodas5_projected": {
+        "conv": {
+          "CH3OH": 0.03,
+          "CO": 0.9995,
+          "CO2": 0.0,
+          "H2": 0.0869,
+          "H2O": -0.0
+        },
+        "max_pssh": 1710.0,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_rodas5_psshrhs": {
+        "conv": {
+          "CH3OH": 0.0198,
+          "CO": 0.6582,
+          "CO2": 0.0595,
+          "H2": 0.0601,
+          "H2O": -0.0017
+        },
+        "max_pssh": 0.000363,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_trbdf2": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "solver_failure"
+      },
+      "julia_trbdf2_projected": {
+        "conv": {
+          "CH3OH": 0.0464,
+          "CO": 1.0,
+          "CO2": 0.5451,
+          "H2": 0.1581,
+          "H2O": -0.0164
+        },
+        "max_pssh": 126000.0,
+        "ok": true,
+        "status": "success"
+      },
+      "pounce_dae": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "solver_failure"
+      },
+      "pounce_psshrhs": {
+        "conv": {
+          "CH3OH": 0.0298,
+          "CO": 0.993,
+          "CO2": 0.0,
+          "H2": 0.0863,
+          "H2O": -0.0
+        },
+        "max_pssh": 1.19e-07,
+        "ok": true,
+        "status": "success"
+      },
+      "scipy_bdf": {
+        "conv": {
+          "CH3OH": 0.0269,
+          "CO": 0.8405,
+          "CO2": 0.0004,
+          "H2": 0.0782,
+          "H2O": 0.0001
+        },
+        "max_pssh": 207.0,
+        "ok": true,
+        "status": "success"
+      },
+      "scipy_bdf_psshrhs": {
+        "conv": {
+          "CH3OH": 0.0308,
+          "CO": 0.9997,
+          "CO2": -0.0,
+          "H2": 0.0881,
+          "H2O": -0.0006
+        },
+        "max_pssh": 4.09e-05,
+        "ok": true,
+        "status": "success"
+      },
+      "sksundae": {
+        "conv": {
+          "CH3OH": 0.0479,
+          "CO": 1.0,
+          "CO2": 0.5976,
+          "H2": 0.1649,
+          "H2O": -0.0179
+        },
+        "max_pssh": 470000.0,
+        "ok": true,
+        "status": "success"
+      }
+    },
+    "ethylene_epoxidation_pfr": {
+      "casadi_idas": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 7.36,
+        "ok": true,
+        "status": "success"
+      },
+      "ccspax": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 1.7e-08,
+        "ok": true,
+        "status": "success"
+      },
+      "cspax_auto": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "skipped"
+      },
+      "cspax_fast": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "skipped"
+      },
+      "cspax_grad": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "skipped"
+      },
+      "diffrax_kvaerno5": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "solver_failure"
+      },
+      "diffrax_kvaerno5_psshrhs": {
+        "conv": null,
+        "max_pssh": null,
+        "ok": false,
+        "status": "solver_failure"
+      },
+      "julia_kencarp4_projected": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 106000.0,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_qndf": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 1.33,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_qndf_projected": {
+        "conv": {
+          "C2H4": 0.3534,
+          "C2H4O": 0.0749,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1928,
+          "H2O": 0.1928,
+          "O2": 0.6586
+        },
+        "max_pssh": 2280.0,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_qndf_psshrhs": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 1.12e-08,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_radau": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 2.65,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_radauiia5_projected": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 3.9,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_radauiia5_psshrhs": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 7.45e-09,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_rodas5": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 0.913,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_rodas5_projected": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 89.9,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_rodas5_psshrhs": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 7.45e-09,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_trbdf2": {
+        "conv": {
+          "C2H4": 0.3531,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 3440.0,
+        "ok": true,
+        "status": "success"
+      },
+      "julia_trbdf2_projected": {
+        "conv": {
+          "C2H4": 0.0,
+          "C2H4O": 0.0,
+          "CH3CHO": 0.0,
+          "CO2": 0.0,
+          "H2O": 0.0,
+          "O2": 0.0
+        },
+        "max_pssh": 0.000411,
+        "ok": true,
+        "status": "success"
+      },
+      "pounce_dae": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 0.151,
+        "ok": true,
+        "status": "success"
+      },
+      "pounce_psshrhs": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 7.45e-09,
+        "ok": true,
+        "status": "success"
+      },
+      "scipy_bdf": {
+        "conv": {
+          "C2H4": 0.0821,
+          "C2H4O": 0.1141,
+          "CH3CHO": 0.0062,
+          "CO2": 0.3127,
+          "H2O": 0.1562,
+          "O2": 0.6044
+        },
+        "max_pssh": 3.82,
+        "ok": true,
+        "status": "success"
+      },
+      "scipy_bdf_psshrhs": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 7.45e-09,
+        "ok": true,
+        "status": "success"
+      },
+      "sksundae": {
+        "conv": {
+          "C2H4": 0.353,
+          "C2H4O": 0.0747,
+          "CH3CHO": 0.0054,
+          "CO2": 0.1927,
+          "H2O": 0.1927,
+          "O2": 0.6583
+        },
+        "max_pssh": 6.25,
+        "ok": true,
+        "status": "success"
+      }
+    }
+  },
+  "standard_dae": {
+    "lotka_volterra": {
+      "cspax": {
+        "cons_viol": 1.44e-12,
+        "n_steps": 17318,
+        "ok": true,
+        "ref_error": 1.27e-09,
+        "status": "success"
+      },
+      "diffrax_kvaerno5": {
+        "cons_viol": 3.04e-10,
+        "n_steps": 97633,
+        "ok": true,
+        "ref_error": 2.72e-07,
+        "status": "success"
+      },
+      "julia_julia_FBDF": {
+        "cons_viol": 8.44e-09,
+        "n_steps": 39447,
+        "ok": true,
+        "ref_error": 8.7e-06,
+        "status": "success"
+      },
+      "julia_julia_KenCarp4": {
+        "cons_viol": 1.78e-06,
+        "n_steps": 2645,
+        "ok": true,
+        "ref_error": 0.00169,
+        "status": "success"
+      },
+      "julia_julia_QNDF": {
+        "cons_viol": 2.68e-08,
+        "n_steps": 22712,
+        "ok": true,
+        "ref_error": 2.5e-05,
+        "status": "success"
+      },
+      "julia_julia_RadauIIA5": {
+        "cons_viol": 3.15e-09,
+        "n_steps": 11041,
+        "ok": true,
+        "ref_error": 2.54e-06,
+        "status": "success"
+      },
+      "julia_julia_Rodas5": {
+        "cons_viol": 9.93e-10,
+        "n_steps": 9706,
+        "ok": true,
+        "ref_error": 8.95e-07,
+        "status": "success"
+      },
+      "julia_julia_Rodas5P": {
+        "cons_viol": 4.76e-09,
+        "n_steps": 13033,
+        "ok": true,
+        "ref_error": 4.26e-06,
+        "status": "success"
+      },
+      "julia_julia_TRBDF2": {
+        "cons_viol": 2.85e-06,
+        "n_steps": 11565,
+        "ok": true,
+        "ref_error": 0.00121,
+        "status": "success"
+      },
+      "pounce_radau": {
+        "cons_viol": 7.69e-12,
+        "n_steps": 30679,
+        "ok": true,
+        "ref_error": 6.87e-09,
+        "status": "success"
+      },
+      "scipy_bdf": {
+        "cons_viol": 1.66e-08,
+        "n_steps": 25652,
+        "ok": true,
+        "ref_error": 1.42e-05,
+        "status": "success"
+      },
+      "scipy_radau": {
+        "cons_viol": 6.76e-12,
+        "n_steps": 30700,
+        "ok": true,
+        "ref_error": 6.13e-09,
+        "status": "success"
+      },
+      "sksundae_ida": {
+        "cons_viol": 1.77e-08,
+        "n_steps": 20001,
+        "ok": true,
+        "ref_error": 1.68e-05,
+        "status": "success"
+      }
+    },
+    "pollu": {
+      "cspax": {
+        "cons_viol": 6.42e-17,
+        "n_steps": 77,
+        "ok": true,
+        "ref_error": 4.66e-12,
+        "status": "success"
+      },
+      "diffrax_kvaerno5": {
+        "cons_viol": 1.39e-17,
+        "n_steps": 49,
+        "ok": true,
+        "ref_error": 1.81e-07,
+        "status": "success"
+      },
+      "julia_julia_FBDF": {
+        "cons_viol": 4.9e-11,
+        "n_steps": 73,
+        "ok": true,
+        "ref_error": 1.37e-07,
+        "status": "success"
+      },
+      "julia_julia_KenCarp4": {
+        "cons_viol": 8.33e-17,
+        "n_steps": 20,
+        "ok": true,
+        "ref_error": 2.38e-07,
+        "status": "success"
+      },
+      "julia_julia_QNDF": {
+        "cons_viol": 7.05e-15,
+        "n_steps": 75,
+        "ok": true,
+        "ref_error": 2.17e-05,
+        "status": "success"
+      },
+      "julia_julia_RadauIIA5": {
+        "cons_viol": 6.25e-17,
+        "n_steps": 20,
+        "ok": true,
+        "ref_error": 8.24e-05,
+        "status": "success"
+      },
+      "julia_julia_Rodas5": {
+        "cons_viol": 1.87e-16,
+        "n_steps": 35,
+        "ok": true,
+        "ref_error": 2.97e-09,
+        "status": "success"
+      },
+      "julia_julia_Rodas5P": {
+        "cons_viol": 1.11e-16,
+        "n_steps": 36,
+        "ok": true,
+        "ref_error": 2.82e-09,
+        "status": "success"
+      },
+      "julia_julia_TRBDF2": {
+        "cons_viol": 3.47e-17,
+        "n_steps": 33,
+        "ok": true,
+        "ref_error": 6e-06,
+        "status": "success"
+      },
+      "pounce_radau": {
+        "cons_viol": 6.42e-17,
+        "n_steps": 32,
+        "ok": true,
+        "ref_error": 2.9e-08,
+        "status": "success"
+      },
+      "scipy_bdf": {
+        "cons_viol": 1.7e-13,
+        "n_steps": 69,
+        "ok": true,
+        "ref_error": 1.16e-06,
+        "status": "success"
+      },
+      "scipy_radau": {
+        "cons_viol": 6.74e-13,
+        "n_steps": 29,
+        "ok": true,
+        "ref_error": 5.34e-08,
+        "status": "success"
+      },
+      "sksundae_ida": {
+        "cons_viol": 2.78e-17,
+        "n_steps": 20001,
+        "ok": true,
+        "ref_error": 4.68e-06,
+        "status": "success"
+      }
+    },
+    "robertson": {
+      "cspax": {
+        "cons_viol": 1.11e-16,
+        "n_steps": 284,
+        "ok": true,
+        "ref_error": 2.67e-13,
+        "status": "success"
+      },
+      "cspax_csp": {
+        "cons_viol": 2e-10,
+        "n_steps": 251,
+        "ok": true,
+        "ref_error": 1.0,
+        "status": "success"
+      },
+      "diffrax_kvaerno5": {
+        "cons_viol": 4.44e-16,
+        "n_steps": 1304,
+        "ok": true,
+        "ref_error": 1.28e-11,
+        "status": "success"
+      },
+      "julia_julia_FBDF": {
+        "cons_viol": 1.77e-09,
+        "n_steps": 1210,
+        "ok": true,
+        "ref_error": 1.83e-09,
+        "status": "success"
+      },
+      "julia_julia_KenCarp4": {
+        "cons_viol": 1.49e-14,
+        "n_steps": 13389,
+        "ok": true,
+        "ref_error": 1.81e-09,
+        "status": "success"
+      },
+      "julia_julia_QNDF": {
+        "cons_viol": 4e-14,
+        "n_steps": 911,
+        "ok": true,
+        "ref_error": 1.82e-10,
+        "status": "success"
+      },
+      "julia_julia_RadauIIA5": {
+        "cons_viol": 6.66e-16,
+        "n_steps": 297,
+        "ok": true,
+        "ref_error": 4.06e-12,
+        "status": "success"
+      },
+      "julia_julia_Rodas5": {
+        "cons_viol": 1.33e-15,
+        "n_steps": 412,
+        "ok": true,
+        "ref_error": 3.24e-13,
+        "status": "success"
+      },
+      "julia_julia_Rodas5P": {
+        "cons_viol": 1.89e-15,
+        "n_steps": 487,
+        "ok": true,
+        "ref_error": 1.04e-13,
+        "status": "success"
+      },
+      "julia_julia_TRBDF2": {
+        "cons_viol": 2.95e-14,
+        "n_steps": 47243,
+        "ok": true,
+        "ref_error": 4.79e-13,
+        "status": "success"
+      },
+      "pounce_radau": {
+        "cons_viol": 0.0,
+        "n_steps": 939,
+        "ok": true,
+        "ref_error": 2.78e-15,
+        "status": "success"
+      },
+      "scipy_bdf": {
+        "cons_viol": 4.44e-16,
+        "n_steps": 982,
+        "ok": true,
+        "ref_error": 5.42e-11,
+        "status": "success"
+      },
+      "scipy_radau": {
+        "cons_viol": 4.44e-16,
+        "n_steps": 787,
+        "ok": true,
+        "ref_error": 5.4e-15,
+        "status": "success"
+      },
+      "sksundae_ida": {
+        "cons_viol": 0.0,
+        "n_steps": 20001,
+        "ok": true,
+        "ref_error": 1.47e-10,
+        "status": "success"
+      }
+    },
+    "vanderpol": {
+      "cspax": {
+        "cons_viol": 0.0,
+        "n_steps": 4716,
+        "ok": true,
+        "ref_error": 4.49e-13,
+        "status": "success"
+      },
+      "diffrax_kvaerno5": {
+        "cons_viol": 0.0,
+        "n_steps": 6217,
+        "ok": true,
+        "ref_error": 1.77e-08,
+        "status": "success"
+      },
+      "julia_julia_FBDF": {
+        "cons_viol": 2.0,
+        "n_steps": 2004,
+        "ok": true,
+        "ref_error": 1.2e-06,
+        "status": "success"
+      },
+      "julia_julia_KenCarp4": {
+        "cons_viol": 2.0,
+        "n_steps": 301,
+        "ok": true,
+        "ref_error": 0.000157,
+        "status": "success"
+      },
+      "julia_julia_QNDF": {
+        "cons_viol": 2.0,
+        "n_steps": 1610,
+        "ok": true,
+        "ref_error": 2.62e-06,
+        "status": "success"
+      },
+      "julia_julia_RadauIIA5": {
+        "cons_viol": 2.0,
+        "n_steps": 683,
+        "ok": true,
+        "ref_error": 3.83e-07,
+        "status": "success"
+      },
+      "julia_julia_Rodas5": {
+        "cons_viol": 2.0,
+        "n_steps": 729,
+        "ok": true,
+        "ref_error": 1.43e-07,
+        "status": "success"
+      },
+      "julia_julia_Rodas5P": {
+        "cons_viol": 2.0,
+        "n_steps": 975,
+        "ok": true,
+        "ref_error": 3.02e-09,
+        "status": "success"
+      },
+      "julia_julia_TRBDF2": {
+        "cons_viol": 2.0,
+        "n_steps": 1054,
+        "ok": true,
+        "ref_error": 0.000245,
+        "status": "success"
+      },
+      "pounce_radau": {
+        "cons_viol": 0.0,
+        "n_steps": 1815,
+        "ok": true,
+        "ref_error": 1.87e-09,
+        "status": "success"
+      },
+      "scipy_bdf": {
+        "cons_viol": 0.0,
+        "n_steps": 1872,
+        "ok": true,
+        "ref_error": 2.22e-06,
+        "status": "success"
+      },
+      "scipy_radau": {
+        "cons_viol": 0.0,
+        "n_steps": 1854,
+        "ok": true,
+        "ref_error": 1.87e-09,
+        "status": "success"
+      },
+      "sksundae_ida": {
+        "cons_viol": 0.0,
+        "n_steps": 20001,
+        "ok": true,
+        "ref_error": 2.17e-06,
+        "status": "success"
+      }
+    }
+  }
+}
