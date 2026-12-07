@@ -41,7 +41,16 @@
       <code>example_input</code> with <code>oscillator</code>, <code>batch</code>,
       or <code>cstr</code>, then pass the returned <code>spec</code> to
       <code>validate_input</code>. Use <code>input_schema</code> to build your own model.</p>
-    <h2 id="run-locally">Run the CLI and tests locally</h2>
+    <h2 id="downloads">Install the circx CLI</h2>
+    <p>Download the <a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/circx-0.1.0-py3-none-any.whl#sha256=5f55e00fdb071633a33a7ad8fa0726070de3af3e7a361a91c771103486444e26" download>circx 0.1.0 wheel</a>.
+      In your Python environment, run these commands from the download directory.</p>
+    <pre><code>python -m pip install ./circx-0.1.0-py3-none-any.whl
+circx --version</code></pre>
+    <p><a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/circx-0.1.0.tar.gz#sha256=4e57a3d32750633a4c8ae8fd2451f09b555f8cbc6f30be2bf5d7280efabdd636" download>Source distribution</a>
+      and <a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/SHA256SUMS" download>SHA-256 checksums</a>
+      for solver commit <code>ed4f5ff</code>.</p>
+
+    <h2 id="run-locally">Run the examples and tests</h2>
     <p>Install the pinned solver revision in a Python 3.12 virtual environment.</p>
     <pre><code>git clone https://github.com/gusmaogabriels/circx.git
 cd circx
@@ -72,9 +81,6 @@ python -m benchmarks.release.run --sweep --output "$results_dir/trajectories.jso
     <pre><code>shasum -a 256 -c examples/validation/paper-reference-sha256.txt</code></pre>
     <p><a href="https://github.com/gusmaogabriels/circx/blob/ed4f5ff523659e1998694e985131c7379d3dadf6/examples/validation/paper-reference-sha256.txt">Manifest</a>
       SHA-256 <code>dbeea18bc4b053ed447b88cc04403969f73667f2a68eca0adb74dab2fbc0a7d1</code></p>
-    <p>Download the <a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/circx-0.1.0-py3-none-any.whl#sha256=5f55e00fdb071633a33a7ad8fa0726070de3af3e7a361a91c771103486444e26" download>Python wheel</a>,
-      <a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/circx-0.1.0.tar.gz#sha256=4e57a3d32750633a4c8ae8fd2451f09b555f8cbc6f30be2bf5d7280efabdd636" download>source distribution</a>
-      and <a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/SHA256SUMS" download>SHA-256 checksums</a> for solver commit <code>ed4f5ff</code>.</p>
     <nav aria-label="Project resources">
       <a href="https://circx-mcp-31437449809.us-east1.run.app/mcp">Live endpoint</a>
       <a href="https://github.com/gusmaogabriels/circx/blob/ed4f5ff523659e1998694e985131c7379d3dadf6/docs/source/agents.md#command-interface">CLI guide</a>
