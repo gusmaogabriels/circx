@@ -1,0 +1,462 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Python problem interface &mdash; circx solvers and applications</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=aa6fba29" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Python users and coding agents" href="agents.html" />
+    <link rel="prev" title="When does a proposed reduction preserve a reactor trajectory?" href="examples/extent-proofs.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html">
+            
+              <img src="_static/circx-logo.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start with a dynamical system</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#a-usable-interface-today">A usable interface today</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#which-interface-is-which">Which interface is which?</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="examples/oscillator.html#independent-checks">Independent checks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/oscillator.html#validation-result">Validation result</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Numerical concepts</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="problems.html">Equations, states and constraints</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#ordinary-differential-equations">Ordinary differential equations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#algebraic-roots">Algebraic roots</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#coupled-differential-and-algebraic-states">Coupled differential and algebraic states</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#spatial-models">Spatial models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#observations-are-separate-from-states">Observations are separate from states</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="structure.html">Structure, reduction and derivatives</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#linear-invariants-and-independent-coordinates">Linear invariants and independent coordinates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#block-coupling-and-elimination">Block coupling and elimination</a></li>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#implicit-sensitivity">Implicit sensitivity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#scaling-and-kinetic-modes">Scaling and kinetic modes</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Kinetics and reactor applications</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="formulation.html">General reaction–reactor formulation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#inventory-balance-before-concentration-coordinates">Inventory balance before concentration coordinates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#homogeneous-and-surface-rates-have-different-bases">Homogeneous and surface rates have different bases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#independent-modeling-choices">Independent modeling choices</a></li>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#structure-and-numerical-coordinates">Structure and numerical coordinates</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="stoichiometry.html">Stoichiometry and directional reaction rates</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#gas-only-mechanism">Gas-only mechanism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#a-compact-co-oxidation-mechanism">A compact CO-oxidation mechanism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#invariants-constrain-changes">Invariants constrain changes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#conservation-does-not-enforce-positivity">Conservation does not enforce positivity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#units-and-activities">Units and activities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#matrix-for-the-surface-example">Matrix for the surface example</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#separating-flow-from-reaction-on-a-transient-window">Separating flow from reaction on a transient window</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#testing-pssh-and-partial-equilibrium">Testing PSSH and partial equilibrium</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="reactors.html">Reactor balances</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#gas-only-closed-batch">Gas-only closed batch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#gas-only-cstr">Gas-only CSTR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#one-catalytic-point-with-clamped-gas">One catalytic point with clamped gas</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#gas-and-surface-in-a-batch-reactor-or-cstr">Gas and surface in a batch reactor or CSTR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#steady-pfr">Steady PFR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#transient-axial-pde">Transient axial PDE</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#model-summary">Model summary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#isothermal-fixed-pressure-cstr">Isothermal, fixed-pressure CSTR</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="transport.html">Dispersion, advection, expansion, catalysis.</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#velocity-variation-and-gas-expansion">Velocity variation and gas expansion</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#the-unit-conversion">The unit conversion</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#initial-and-boundary-conditions-are-part-of-the-model">Initial and boundary conditions are part of the model.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#method-of-lines-the-same-blocks-at-n-positions">Method of lines: the same blocks at N positions.</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="coupling.html">Gas–surface coupling</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#local-dependence">Local dependence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#spatial-dependence">Spatial dependence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#dynamic-surface-retain-both-state-blocks">Dynamic surface: retain both state blocks.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#pssh-solve-an-algebraic-surface-constraint">PSSH: solve an algebraic surface constraint.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#what-should-a-step-controller-check">What should a step controller check?</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="subspaces.html">Stoichiometric subspaces</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#species-range-mathbf-u-mathrm-r">Species range <span class="math notranslate nohighlight">\(\mathbf U^{\mathrm{R}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#species-invariants-mathbf-u-mathrm-n">Species invariants <span class="math notranslate nohighlight">\(\mathbf U^{\mathrm{N}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#active-rate-coordinates-mathbf-v-mathrm-r">Active rate coordinates <span class="math notranslate nohighlight">\(\mathbf V^{\mathrm{R}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#rate-null-space-mathbf-v-mathrm-n">Rate null space <span class="math notranslate nohighlight">\(\mathbf V^{\mathrm{N}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#species-coordinates-and-rate-coordinates-are-different">Species coordinates and rate coordinates are different.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#phase-block-svd-explains-the-pssh-construction">Phase-block SVD explains the PSSH construction.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#how-circx-names-these-bases">How circx names these bases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#stoichiometric-svd-is-not-kinetic-mode-analysis">Stoichiometric SVD is not kinetic mode analysis</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="subspaces.html#change-the-rate-constants-keep-m">Change the rate constants, keep M</a></li>
+<li class="toctree-l3"><a class="reference internal" href="subspaces.html#recompute-the-chemical-jacobian">Recompute the chemical Jacobian</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#when-no-surface-exists">When no surface exists</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="numerics.html">Chemical reduction and preconditioning</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#choose-coordinates-for-the-declared-model">Choose coordinates for the declared model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#remove-exact-null-directions">Remove exact null directions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#choose-independent-balances">Choose independent balances</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#balance-units-and-magnitudes">Balance units and magnitudes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#numerical-workflow">Numerical workflow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#why-the-implicit-derivative-must-survive-the-implementation">Why the implicit derivative must survive the implementation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#from-reaction-paths-to-kinetic-parameters">From reaction paths to kinetic parameters</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#structural-ambiguity">Structural ambiguity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#experimental-identifiability">Experimental identifiability</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="examples/gas_phase.html">Gas-only batch and CSTR example</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="examples/gas_phase.html#circx-integration-path">circx integration path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/gas_phase.html#known-trajectory-and-validation-target">Known trajectory and validation target</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/gas_phase.html#validated-reference-results">Validated reference results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="examples/extent-proofs.html">When does a proposed reduction preserve a reactor trajectory?</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#what-does-subtracting-transport-recover">1. What does subtracting transport recover?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#which-rate-lumps-are-exact">2. Which rate lumps are exact?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#how-accurate-is-qe-under-flow">3. How accurate is QE under flow?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#when-does-pssh-miss-product">4. When does PSSH miss product?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#what-has-been-verified">What has been verified?</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces, validation and reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Python problem interface</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#equations-state-and-method">Equations, state and method</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#semi-explicit-index-one-daes">Semi-explicit index-one DAEs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#select-species-at-pssh-or-reactions-at-partial-equilibrium">Select species at PSSH or reactions at partial equilibrium</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#adaptive-internal-steps-between-observations">Adaptive internal steps between observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#result-contract">Result contract</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#registered-input-models">Registered input models</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#transient-axial-beds-with-declared-surface-limits">Transient axial beds with declared surface limits</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="agents.html">Python users and coding agents</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#connect-to-the-circx-mcp">Connect to the circx MCP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#command-interface">Command interface</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#verify-paper-references">Verify paper references</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#feedback">Feedback</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="verification.html">Validation and release scope</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#what-to-test-for-each-supported-path">What to test for each supported path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#reproduce-the-release-checks">Reproduce the release checks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#reactor-reference-cases">Reactor reference cases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#diffrax-trajectory-comparisons">Diffrax trajectory comparisons</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#transient-catalytic-pde-benchmark">Transient catalytic PDE benchmark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#analytical-controls">Analytical controls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#a-scoped-first-release">A scoped first release</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="implementation.html">Implementation map</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="implementation.html#public-boundary">Public boundary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="implementation.html#reaction-adapter-contract">Reaction-adapter contract</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="notation.html">Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="documentation.html">Building and editing this documentation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="documentation.html#mathematical-source">Mathematical source</a></li>
+<li class="toctree-l2"><a class="reference internal" href="documentation.html#documentation-organization">Documentation organization</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">circx</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Python problem interface</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/interface.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="python-problem-interface">
+<h1>Python problem interface<a class="headerlink" href="#python-problem-interface" title="Link to this heading"></a></h1>
+<p>The Python interface integrates ODEs and regular semi-explicit index-one DAEs
+on a supplied grid. The historical <code class="docutils literal notranslate"><span class="pre">circx.solve</span></code>
+retains its surface-PSSH PFR contract.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">circx</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">crx</span>
+
+<span class="n">jax</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s2">"jax_enable_x64"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">ODEProblem</span><span class="p">(</span><span class="n">rhs</span><span class="o">=</span><span class="n">dynamics</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">initial</span><span class="p">,</span> <span class="n">admissible</span><span class="o">=</span><span class="n">domain</span><span class="p">)</span>
+<span class="n">method</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">BackwardEuler</span><span class="p">(</span><span class="n">newton_iters</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span> <span class="n">root_atol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span> <span class="n">root_rtol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">simulate</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span> <span class="n">grid</span><span class="o">=</span><span class="n">times</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
+</pre></div>
+</div>
+<section id="equations-state-and-method">
+<h2>Equations, state and method<a class="headerlink" href="#equations-state-and-method" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">rhs(t,</span> <span class="pre">state,</span> <span class="pre">parameters)</span></code> is a pure JAX function returning the state’s shape
+and dtype. States are nonempty flat real vectors. <code class="docutils literal notranslate"><span class="pre">admissible</span></code> returns one
+Boolean. Its default permits any finite state, including negative coordinates.
+A chemical adapter may instead enforce nonnegative inventories.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ODEProblem</span></code> is a PyTree with a live initial state and static callbacks.
+Parameters are supplied separately and stay live to autodiff. Close over the
+method configuration when applying <code class="docutils literal notranslate"><span class="pre">jax.jit</span></code>. Host-side JSON preparation is
+separate from numerical tracing.</p>
+<p>Each adjacent pair in <code class="docutils literal notranslate"><span class="pre">grid</span></code> is a backward-Euler step. The grid also specifies
+saved endpoints. Root tolerances control the algebraic defect and do not
+control time-discretization error. Refine the grid to assess temporal accuracy.
+For adaptive internal steps use the separate Python entry point below.</p>
+</section>
+<section id="semi-explicit-index-one-daes">
+<h2>Semi-explicit index-one DAEs<a class="headerlink" href="#semi-explicit-index-one-daes" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">DAEProblem</span></code> takes <code class="docutils literal notranslate"><span class="pre">rhs(t,</span> <span class="pre">x,</span> <span class="pre">z,</span> <span class="pre">p)</span></code> for the differential rate and
+<code class="docutils literal notranslate"><span class="pre">constraint(t,</span> <span class="pre">x,</span> <span class="pre">z,</span> <span class="pre">p)</span></code> for the algebraic residual. Both return flat vectors
+with the shape and dtype of their respective blocks. The initial vectors
+must share a floating dtype. The optional <code class="docutils literal notranslate"><span class="pre">admissible(t,</span> <span class="pre">x,</span> <span class="pre">z,</span> <span class="pre">p)</span></code> returns
+one Boolean. All three callbacks must tolerate evaluations at Newton trial
+points. Both initial vectors are live PyTree leaves.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">problem</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">DAEProblem</span><span class="p">(</span>
+    <span class="n">rhs</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="o">-</span><span class="n">k</span><span class="o">*</span><span class="n">z</span><span class="p">,</span>
+    <span class="n">constraint</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="n">z</span><span class="o">-</span><span class="n">x</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">initial_x</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">initial_z</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">method</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">BackwardEuler</span><span class="p">(</span><span class="n">root_atol</span><span class="o">=</span><span class="mf">1e-13</span><span class="p">,</span> <span class="n">root_rtol</span><span class="o">=</span><span class="mf">1e-13</span><span class="p">,</span> <span class="n">constraint_atol</span><span class="o">=</span><span class="mf">1e-13</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">simulate</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="mf">0.7</span><span class="p">),</span> <span class="n">grid</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.</span><span class="p">,</span> <span class="mf">2.</span><span class="p">,</span> <span class="mi">101</span><span class="p">),</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">)</span>
+<span class="n">x</span><span class="p">,</span> <span class="n">z</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="o">.</span><span class="n">T</span>
+</pre></div>
+</div>
+<p>The solver checks the supplied initial constraint and solves both blocks at
+each endpoint. A row of <code class="docutils literal notranslate"><span class="pre">result.states</span></code> contains <code class="docutils literal notranslate"><span class="pre">[x,</span> <span class="pre">z]</span></code> at the same time.
+Differential rows use <code class="docutils literal notranslate"><span class="pre">root_atol</span> <span class="pre">+</span> <span class="pre">root_rtol*abs(x_previous)</span></code>.
+<code class="docutils literal notranslate"><span class="pre">constraint_atol</span></code> bounds the absolute value of each algebraic residual at
+initialization and at every step. Supply a positive scalar or a vector in the
+units of the constraint equations. Inconsistent initialization returns a
+failed result, including for a single-time grid.</p>
+<p>Choose a smooth branch with nonsingular algebraic Jacobian and regular
+backward-Euler step Jacobian. The solver rejects detected singularities. The
+determinant checks give no conditioning or trajectory-error bound. When
+differentiating parameter-dependent initial conditions, supply both blocks
+as differentiable functions on the same constraint branch. The nonlinear
+example above is tested against a discrete analytical control through the
+observed objective Hessian.</p>
+</section>
+<section id="select-species-at-pssh-or-reactions-at-partial-equilibrium">
+<h2>Select species at PSSH or reactions at partial equilibrium<a class="headerlink" href="#select-species-at-pssh-or-reactions-at-partial-equilibrium" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">chemical_dae</span></code> builds the balance from a static species-by-reaction matrix.
+Use one column per reversible pair and return its forward and reverse rates in
+the same order. For example, consider gas adsorption into a finite surface
+inventory followed by product formation, with all three coordinates in mol.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">rates</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
+    <span class="n">adsorption</span> <span class="o">=</span> <span class="n">k</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">y</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>  <span class="c1"># one mol of sites</span>
+    <span class="n">conversion</span> <span class="o">=</span> <span class="n">k</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">*</span> <span class="n">y</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">adsorption</span><span class="p">,</span> <span class="n">conversion</span><span class="p">]),</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">k</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">y</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="mf">0.</span><span class="p">])</span>
+
+<span class="n">part</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">chemical_dae</span><span class="p">(</span>
+    <span class="p">[[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]],</span> <span class="n">rates</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.</span><span class="p">]),</span>
+    <span class="n">equilibrium_reactions</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">k</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">10.</span><span class="p">,</span> <span class="mf">10.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">])</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">simulate</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">problem</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">grid</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.</span><span class="p">,</span> <span class="mf">1.</span><span class="p">,</span> <span class="mi">101</span><span class="p">))</span>
+<span class="k">assert</span> <span class="n">out</span><span class="o">.</span><span class="n">success</span>
+<span class="n">gas</span><span class="p">,</span> <span class="n">adsorbed</span><span class="p">,</span> <span class="n">product</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">species_states</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">states</span><span class="p">)</span><span class="o">.</span><span class="n">T</span>
+</pre></div>
+</div>
+<p>Here partial equilibrium sets the forward and reverse adsorption rates equal.
+Gas and adsorbed inventories together still supply product. To test PSSH on
+the adsorbed species instead, use <code class="docutils literal notranslate"><span class="pre">pssh_species=[1]</span></code> and initialize at
+<code class="docutils literal notranslate"><span class="pre">[1.,</span> <span class="pre">10./21.,</span> <span class="pre">0.]</span></code> for these constants. That choice sets adsorption minus
+desorption minus conversion to zero and neglects accumulation in that
+adsorbed inventory. Apply site balances in the state definition, as in the
+vacancy factor above. Supply a separate <code class="docutils literal notranslate"><span class="pre">transport(t,</span> <span class="pre">y,</span> <span class="pre">p)</span></code> callback for the
+open-reactor balance. Both selections are optional and may be combined.</p>
+<p>In matrix form let <strong>D</strong> be the identity with a zero diagonal entry for
+each PSSH species. Let <strong>M</strong>ₑ contain the selected equilibrium columns.
+The balance is <strong>D</strong>ẏ = <strong>b</strong> + <strong>M</strong>ₑ <strong>λ</strong>, where <strong>b</strong> is transport plus
+production from the remaining finite reactions. The unknown flux <strong>λ</strong>
+keeps the equilibrium constraints satisfied as the reactor changes. A basis
+of the left nullspace of <strong>M</strong>ₑ eliminates <strong>λ</strong>. A second decomposition
+separates the surviving time derivatives from any zero-production rows.
+This also covers an equilibrium reaction involving a PSSH species. For
+mixed state units, include the constant factors converting reaction extents
+to each state coordinate in the columns. Specify tolerances in the resulting
+solver coordinates and check errors in the original species units.</p>
+<p>On an already consistent, regular state, <code class="docutils literal notranslate"><span class="pre">part.species_velocity(t,</span> <span class="pre">state,</span> <span class="pre">p)</span></code>
+returns the time derivative in original species order. Pass a single row of
+<code class="docutils literal notranslate"><span class="pre">out.states</span></code>. For a DAE with algebraic residual <code class="docutils literal notranslate"><span class="pre">g(t,</span> <span class="pre">x,</span> <span class="pre">z,</span> <span class="pre">p)</span></code>, it solves
+<code class="docutils literal notranslate"><span class="pre">g_z</span> <span class="pre">dz/dt</span> <span class="pre">=</span> <span class="pre">-(g_t</span> <span class="pre">+</span> <span class="pre">g_x</span> <span class="pre">dx/dt)</span></code> at fixed parameters. This includes changes
+in a prescribed temperature or feed through the supplied callbacks. Use a
+one-sided smooth segment at a forcing breakpoint. This physical velocity
+can inform a step proposal. The public <code class="docutils literal notranslate"><span class="pre">simulate</span></code> still uses its supplied
+grid and checks the constraint residual at each accepted endpoint.</p>
+<p>The selection stays fixed during the solve. Supply a consistent initial
+condition and a locally independent, regular set of constraints. The existing
+<code class="docutils literal notranslate"><span class="pre">simulate</span></code> failure diagnostics apply. Check the reduced trajectory and the
+sensitivities of the intended measurements against the finite-rate calculation
+over feed changes.</p>
+</section>
+<section id="adaptive-internal-steps-between-observations">
+<h2>Adaptive internal steps between observations<a class="headerlink" href="#adaptive-internal-steps-between-observations" title="Link to this heading"></a></h2>
+<p>Build a stepper once for an ODE, a regular semi-explicit DAE, or a fixed
+partition returned by <code class="docutils literal notranslate"><span class="pre">chemical_dae</span></code>. Supply observation times and known
+forcing breakpoints in increasing order. Scalar or per-coordinate displacement
+limits use the units of the returned state (gas and surface species for a
+chemical partition, supplied ODE coordinates or concatenated DAE coordinates
+otherwise).</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">forward</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">make_manifold_stepper</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="s2">"while"</span><span class="p">)</span>
+<span class="n">for_fit</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">make_manifold_stepper</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">loop</span><span class="o">=</span><span class="s2">"bounded"</span><span class="p">,</span> <span class="n">max_attempts</span><span class="o">=</span><span class="mi">512</span><span class="p">)</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">for_fit</span><span class="p">(</span><span class="n">parameters</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">max_step</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">change</span><span class="o">=</span><span class="n">change_limits</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Both modes use the same coupled backward-Euler endpoint and acceptance checks.
+<code class="docutils literal notranslate"><span class="pre">while</span></code> exits as soon as the interval is complete and supports forward
+sensitivities. <code class="docutils literal notranslate"><span class="pre">bounded</span></code> uses a static attempt budget per interval and supports
+reverse gradients of a scalar fit objective on regular successful trajectories.
+Tune the illustrated step size and budget to the experiment. Check <code class="docutils literal notranslate"><span class="pre">out.success</span></code>
+before scoring a fit. A rejected trial leaves the previous state in place and
+retries with a shorter step. An exhausted interval and later observations return
+NaNs. A displacement cap controls state movement. Check temporal accuracy by
+refinement or an independent trajectory comparison.</p>
+</section>
+<section id="result-contract">
+<h2>Result contract<a class="headerlink" href="#result-contract" title="Link to this heading"></a></h2>
+<p>The returned <code class="docutils literal notranslate"><span class="pre">FiniteRateResult</span></code> contains <code class="docutils literal notranslate"><span class="pre">ts</span></code>, <code class="docutils literal notranslate"><span class="pre">states</span></code>, <code class="docutils literal notranslate"><span class="pre">success</span></code>,
+<code class="docutils literal notranslate"><span class="pre">step_success</span></code>, <code class="docutils literal notranslate"><span class="pre">residual_norm</span></code> and <code class="docutils literal notranslate"><span class="pre">newton_steps</span></code>. A failed endpoint and its
+unattempted suffix contain NaNs. Accepted prefix values remain available.</p>
+<p>Check success before using results. For first derivatives, differentiate
+<code class="docutils literal notranslate"><span class="pre">result.states</span></code>, not Boolean diagnostics. JVP/VJP qualification applies to
+accepted regular implicit roots. This interface does not advertise general
+Hessian, arbitrary DAE or automatic PDE support.</p>
+</section>
+<section id="registered-input-models">
+<h2>Registered input models<a class="headerlink" href="#registered-input-models" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">circx.models.prepare_spec</span></code> validates host data and returns the problem, live
+parameters, grid and method. The schema currently covers three dimensionless
+examples: a damped oscillator, gas-only reversible A/B batch chemistry and the
+same chemistry in an equal-flow CSTR. It rejects unknown fields, unsupported
+model names, invalid state domains and unordered grids.</p>
+<p>These examples are not a general chemical-mechanism input language. Arbitrary
+supported equations use Python callbacks. Richer mechanism, reactor and spatial
+builders can be added without changing the numerical problem boundary.</p>
+<p>The Python preparation function does not change global JAX precision. Enable
+x64 before constructing float64 inputs. The explicit CLI simulation command
+configures precision for its own process.</p>
+<section id="transient-axial-beds-with-declared-surface-limits">
+<h3>Transient axial beds with declared surface limits<a class="headerlink" href="#transient-axial-beds-with-declared-surface-limits" title="Link to this heading"></a></h3>
+<p>On a supplied axial grid, <code class="docutils literal notranslate"><span class="pre">circx.mkm.reactors.tcat_declared.compile_axial_integrator</span></code>
+returns a full-field integrator and an outlet function. Choose the chemistry
+from the mechanism declaration. Use <code class="docutils literal notranslate"><span class="pre">equilibrium</span></code> for an equilibrated step,
+<code class="docutils literal notranslate"><span class="pre">denominator-qss</span></code> for a Briggs–Haldane rate, <code class="docutils literal notranslate"><span class="pre">lump</span></code> for inverse vacant-site
+dependence, and <code class="docutils literal notranslate"><span class="pre">vanish</span></code> for declared vanishing surface inventories. The last
+two modes solve for positive auxiliary variables in logarithmic coordinates.
+For one elementary desorption equilibrium in mole-fraction units,
+<code class="docutils literal notranslate"><span class="pre">desorption_seed(mech,</span> <span class="pre">operators[&quot;concentration_total&quot;])</span></code> from
+<code class="docutils literal notranslate"><span class="pre">circx.mkm.reactors.tcat_desorption</span></code> supplies an optional
+<code class="docutils literal notranslate"><span class="pre">node_factory</span></code> that reconstructs the trace adsorbate from its equilibrium
+constant. Each accepted reaction step also satisfies the original balances.</p>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">k,</span> <span class="pre">inlet,</span> <span class="pre">theta0,</span> <span class="pre">c0</span></code> to <code class="docutils literal notranslate"><span class="pre">outlet.all</span></code> for outlet mole fractions.
+The inlet and initial gas concentrations use the molar units of the transport
+operators. <code class="docutils literal notranslate"><span class="pre">integrate</span></code> returns gas concentrations, coverages and the largest
+unscaled residual of the local equations. Failed numerical trajectories give
+NaNs and an infinite residual. Repeating a run with a smaller time step tests
+discretization error separately.</p>
+<p>To call these modes from a compatible TCAT fit, import
+<code class="docutils literal notranslate"><span class="pre">register</span></code> and <code class="docutils literal notranslate"><span class="pre">solver_name</span></code> from <code class="docutils literal notranslate"><span class="pre">circx.mkm.reactors.tcat_fit</span></code>.
+Call <code class="docutils literal notranslate"><span class="pre">register()</span></code> before preparing the fit, then pass, for example,
+<code class="docutils literal notranslate"><span class="pre">solver=solver_name(&quot;desorption-equilibrium&quot;,</span> <span class="pre">&quot;psu-variable&quot;)</span></code> to
+<code class="docutils literal notranslate"><span class="pre">tcat_fit.axial_fit.prepare</span></code>. The name records the chemistry, the prescribed
+velocity law and a digest of the installed circx sources. Set the reactor’s
+velocity to the same value. A mismatched velocity fails at preparation.</p>
+<p>In the fully dynamic method-of-lines model, passing <code class="docutils literal notranslate"><span class="pre">transport=&quot;muscl-minmod&quot;</span></code>
+to <code class="docutils literal notranslate"><span class="pre">circx.mkm.reactors.tcat_full.build_full_model</span></code> selects conservative, slope-limited
+advection. The stencil is part of the model specification for comparisons.</p>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="examples/extent-proofs.html" class="btn btn-neutral float-left" title="When does a proposed reduction preserve a reactor trajectory?" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="agents.html" class="btn btn-neutral float-right" title="Python users and coding agents" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, circx contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

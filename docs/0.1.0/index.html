@@ -1,0 +1,321 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>circx &mdash; circx solvers and applications</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=aa6fba29" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Start with a dynamical system" href="getting_started.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="#">
+            
+              <img src="_static/circx-logo.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start with a dynamical system</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#a-usable-interface-today">A usable interface today</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#which-interface-is-which">Which interface is which?</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="examples/oscillator.html#independent-checks">Independent checks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/oscillator.html#validation-result">Validation result</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Numerical concepts</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="problems.html">Equations, states and constraints</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#ordinary-differential-equations">Ordinary differential equations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#algebraic-roots">Algebraic roots</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#coupled-differential-and-algebraic-states">Coupled differential and algebraic states</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#spatial-models">Spatial models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="problems.html#observations-are-separate-from-states">Observations are separate from states</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="structure.html">Structure, reduction and derivatives</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#linear-invariants-and-independent-coordinates">Linear invariants and independent coordinates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#block-coupling-and-elimination">Block coupling and elimination</a></li>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#implicit-sensitivity">Implicit sensitivity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="structure.html#scaling-and-kinetic-modes">Scaling and kinetic modes</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Kinetics and reactor applications</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="formulation.html">General reaction–reactor formulation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#inventory-balance-before-concentration-coordinates">Inventory balance before concentration coordinates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#homogeneous-and-surface-rates-have-different-bases">Homogeneous and surface rates have different bases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#independent-modeling-choices">Independent modeling choices</a></li>
+<li class="toctree-l2"><a class="reference internal" href="formulation.html#structure-and-numerical-coordinates">Structure and numerical coordinates</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="stoichiometry.html">Stoichiometry and directional reaction rates</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#gas-only-mechanism">Gas-only mechanism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#a-compact-co-oxidation-mechanism">A compact CO-oxidation mechanism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#invariants-constrain-changes">Invariants constrain changes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#conservation-does-not-enforce-positivity">Conservation does not enforce positivity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#units-and-activities">Units and activities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#matrix-for-the-surface-example">Matrix for the surface example</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#separating-flow-from-reaction-on-a-transient-window">Separating flow from reaction on a transient window</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stoichiometry.html#testing-pssh-and-partial-equilibrium">Testing PSSH and partial equilibrium</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="reactors.html">Reactor balances</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#gas-only-closed-batch">Gas-only closed batch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#gas-only-cstr">Gas-only CSTR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#one-catalytic-point-with-clamped-gas">One catalytic point with clamped gas</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#gas-and-surface-in-a-batch-reactor-or-cstr">Gas and surface in a batch reactor or CSTR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#steady-pfr">Steady PFR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#transient-axial-pde">Transient axial PDE</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#model-summary">Model summary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="reactors.html#isothermal-fixed-pressure-cstr">Isothermal, fixed-pressure CSTR</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="transport.html">Dispersion, advection, expansion, catalysis.</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#velocity-variation-and-gas-expansion">Velocity variation and gas expansion</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#the-unit-conversion">The unit conversion</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#initial-and-boundary-conditions-are-part-of-the-model">Initial and boundary conditions are part of the model.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="transport.html#method-of-lines-the-same-blocks-at-n-positions">Method of lines: the same blocks at N positions.</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="coupling.html">Gas–surface coupling</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#local-dependence">Local dependence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#spatial-dependence">Spatial dependence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#dynamic-surface-retain-both-state-blocks">Dynamic surface: retain both state blocks.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#pssh-solve-an-algebraic-surface-constraint">PSSH: solve an algebraic surface constraint.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coupling.html#what-should-a-step-controller-check">What should a step controller check?</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="subspaces.html">Stoichiometric subspaces</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#species-range-mathbf-u-mathrm-r">Species range <span class="math notranslate nohighlight">\(\mathbf U^{\mathrm{R}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#species-invariants-mathbf-u-mathrm-n">Species invariants <span class="math notranslate nohighlight">\(\mathbf U^{\mathrm{N}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#active-rate-coordinates-mathbf-v-mathrm-r">Active rate coordinates <span class="math notranslate nohighlight">\(\mathbf V^{\mathrm{R}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#rate-null-space-mathbf-v-mathrm-n">Rate null space <span class="math notranslate nohighlight">\(\mathbf V^{\mathrm{N}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#species-coordinates-and-rate-coordinates-are-different">Species coordinates and rate coordinates are different.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#phase-block-svd-explains-the-pssh-construction">Phase-block SVD explains the PSSH construction.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#how-circx-names-these-bases">How circx names these bases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#stoichiometric-svd-is-not-kinetic-mode-analysis">Stoichiometric SVD is not kinetic mode analysis</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="subspaces.html#change-the-rate-constants-keep-m">Change the rate constants, keep M</a></li>
+<li class="toctree-l3"><a class="reference internal" href="subspaces.html#recompute-the-chemical-jacobian">Recompute the chemical Jacobian</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="subspaces.html#when-no-surface-exists">When no surface exists</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="numerics.html">Chemical reduction and preconditioning</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#choose-coordinates-for-the-declared-model">Choose coordinates for the declared model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#remove-exact-null-directions">Remove exact null directions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#choose-independent-balances">Choose independent balances</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#balance-units-and-magnitudes">Balance units and magnitudes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#numerical-workflow">Numerical workflow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#why-the-implicit-derivative-must-survive-the-implementation">Why the implicit derivative must survive the implementation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#from-reaction-paths-to-kinetic-parameters">From reaction paths to kinetic parameters</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#structural-ambiguity">Structural ambiguity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="numerics.html#experimental-identifiability">Experimental identifiability</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="examples/gas_phase.html">Gas-only batch and CSTR example</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="examples/gas_phase.html#circx-integration-path">circx integration path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/gas_phase.html#known-trajectory-and-validation-target">Known trajectory and validation target</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/gas_phase.html#validated-reference-results">Validated reference results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="examples/extent-proofs.html">When does a proposed reduction preserve a reactor trajectory?</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#what-does-subtracting-transport-recover">1. What does subtracting transport recover?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#which-rate-lumps-are-exact">2. Which rate lumps are exact?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#how-accurate-is-qe-under-flow">3. How accurate is QE under flow?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#when-does-pssh-miss-product">4. When does PSSH miss product?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="examples/extent-proofs.html#what-has-been-verified">What has been verified?</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces, validation and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="interface.html">Python problem interface</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#equations-state-and-method">Equations, state and method</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#semi-explicit-index-one-daes">Semi-explicit index-one DAEs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#select-species-at-pssh-or-reactions-at-partial-equilibrium">Select species at PSSH or reactions at partial equilibrium</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#adaptive-internal-steps-between-observations">Adaptive internal steps between observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#result-contract">Result contract</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#registered-input-models">Registered input models</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="interface.html#transient-axial-beds-with-declared-surface-limits">Transient axial beds with declared surface limits</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="agents.html">Python users and coding agents</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#connect-to-the-circx-mcp">Connect to the circx MCP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#command-interface">Command interface</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#verify-paper-references">Verify paper references</a></li>
+<li class="toctree-l2"><a class="reference internal" href="agents.html#feedback">Feedback</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="verification.html">Validation and release scope</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#what-to-test-for-each-supported-path">What to test for each supported path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#reproduce-the-release-checks">Reproduce the release checks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#reactor-reference-cases">Reactor reference cases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#diffrax-trajectory-comparisons">Diffrax trajectory comparisons</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#transient-catalytic-pde-benchmark">Transient catalytic PDE benchmark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#analytical-controls">Analytical controls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="verification.html#a-scoped-first-release">A scoped first release</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="implementation.html">Implementation map</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="implementation.html#public-boundary">Public boundary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="implementation.html#reaction-adapter-contract">Reaction-adapter contract</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="notation.html">Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="documentation.html">Building and editing this documentation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="documentation.html#mathematical-source">Mathematical source</a></li>
+<li class="toctree-l2"><a class="reference internal" href="documentation.html#documentation-organization">Documentation organization</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="#">circx</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="#" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">circx</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/index.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="circx">
+<h1>circx<a class="headerlink" href="#circx" title="Link to this heading"></a></h1>
+<p><strong>Coupled Integration, Reduction, and Constraints in JAX</strong></p>
+<p>circx works with dynamical equations, algebraic constraints, structural
+reductions and their derivatives. Chemical kinetics and reactor modeling form
+an application layer. The general callback path does not require a chemical
+mechanism or a surface phase.</p>
+<p>Start with an ordinary differential equation and the
+<a class="reference internal" href="examples/oscillator.html"><span class="std std-doc">non-chemical oscillator example</span></a>. Then explore
+<a class="reference internal" href="problems.html"><span class="std std-doc">problem families</span></a>, <a class="reference internal" href="structure.html"><span class="std std-doc">structural methods</span></a> or the
+<a class="reference internal" href="formulation.html"><span class="std std-doc">reaction–reactor formulation</span></a>.</p>
+<p>The <a class="reference internal" href="implementation.html"><span class="std std-doc">implementation map</span></a> and <a class="reference internal" href="verification.html"><span class="std std-doc">validation scope</span></a>
+distinguish existing numerical paths from broader mathematical families. The
+<a class="reference internal" href="interface.html"><span class="std std-doc">public Python interface</span></a> supports ODEs and regular semi-explicit
+index-one DAEs. The <a class="reference internal" href="agents.html"><span class="std std-doc">agent commands</span></a> describe the registered JSON
+models.</p>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Start here</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start with a dynamical system</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a></li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Numerical concepts</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="problems.html">Equations, states and constraints</a></li>
+<li class="toctree-l1"><a class="reference internal" href="structure.html">Structure, reduction and derivatives</a></li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Kinetics and reactor applications</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="formulation.html">General reaction–reactor formulation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="stoichiometry.html">Stoichiometry and directional reaction rates</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reactors.html">Reactor balances</a></li>
+<li class="toctree-l1"><a class="reference internal" href="transport.html">Dispersion, advection, expansion, catalysis.</a></li>
+<li class="toctree-l1"><a class="reference internal" href="coupling.html">Gas–surface coupling</a></li>
+<li class="toctree-l1"><a class="reference internal" href="subspaces.html">Stoichiometric subspaces</a></li>
+<li class="toctree-l1"><a class="reference internal" href="numerics.html">Chemical reduction and preconditioning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples/gas_phase.html">Gas-only batch and CSTR example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples/extent-proofs.html">When does a proposed reduction preserve a reactor trajectory?</a></li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Interfaces, validation and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="interface.html">Python problem interface</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agents.html">Python users and coding agents</a></li>
+<li class="toctree-l1"><a class="reference internal" href="verification.html">Validation and release scope</a></li>
+<li class="toctree-l1"><a class="reference internal" href="implementation.html">Implementation map</a></li>
+<li class="toctree-l1"><a class="reference internal" href="notation.html">Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="documentation.html">Building and editing this documentation</a></li>
+</ul>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="getting_started.html" class="btn btn-neutral float-right" title="Start with a dynamical system" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, circx contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,416 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>When does a proposed reduction preserve a reactor trajectory? &mdash; circx solvers and applications</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/scientific.css?v=aa6fba29" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script>window.MathJax = {"tex": {"tags": "ams", "useLabelIds": true}, "options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Python problem interface" href="../interface.html" />
+    <link rel="prev" title="Gas-only batch and CSTR example" href="gas_phase.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html">
+            
+              <img src="../_static/circx-logo.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../getting_started.html">Start with a dynamical system</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../getting_started.html#a-usable-interface-today">A usable interface today</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../getting_started.html#which-interface-is-which">Which interface is which?</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="oscillator.html">A damped oscillator without chemistry</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="oscillator.html#independent-checks">Independent checks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="oscillator.html#validation-result">Validation result</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Numerical concepts</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../problems.html">Equations, states and constraints</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../problems.html#ordinary-differential-equations">Ordinary differential equations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../problems.html#algebraic-roots">Algebraic roots</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../problems.html#coupled-differential-and-algebraic-states">Coupled differential and algebraic states</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../problems.html#spatial-models">Spatial models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../problems.html#observations-are-separate-from-states">Observations are separate from states</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../structure.html">Structure, reduction and derivatives</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../structure.html#linear-invariants-and-independent-coordinates">Linear invariants and independent coordinates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../structure.html#block-coupling-and-elimination">Block coupling and elimination</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../structure.html#implicit-sensitivity">Implicit sensitivity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../structure.html#scaling-and-kinetic-modes">Scaling and kinetic modes</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Kinetics and reactor applications</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../formulation.html">General reaction–reactor formulation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../formulation.html#inventory-balance-before-concentration-coordinates">Inventory balance before concentration coordinates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../formulation.html#homogeneous-and-surface-rates-have-different-bases">Homogeneous and surface rates have different bases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../formulation.html#independent-modeling-choices">Independent modeling choices</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../formulation.html#structure-and-numerical-coordinates">Structure and numerical coordinates</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../stoichiometry.html">Stoichiometry and directional reaction rates</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#gas-only-mechanism">Gas-only mechanism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#a-compact-co-oxidation-mechanism">A compact CO-oxidation mechanism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#invariants-constrain-changes">Invariants constrain changes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#conservation-does-not-enforce-positivity">Conservation does not enforce positivity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#units-and-activities">Units and activities</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#matrix-for-the-surface-example">Matrix for the surface example</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#separating-flow-from-reaction-on-a-transient-window">Separating flow from reaction on a transient window</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../stoichiometry.html#testing-pssh-and-partial-equilibrium">Testing PSSH and partial equilibrium</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../reactors.html">Reactor balances</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#gas-only-closed-batch">Gas-only closed batch</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#gas-only-cstr">Gas-only CSTR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#one-catalytic-point-with-clamped-gas">One catalytic point with clamped gas</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#gas-and-surface-in-a-batch-reactor-or-cstr">Gas and surface in a batch reactor or CSTR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#steady-pfr">Steady PFR</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#transient-axial-pde">Transient axial PDE</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#model-summary">Model summary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reactors.html#isothermal-fixed-pressure-cstr">Isothermal, fixed-pressure CSTR</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../transport.html">Dispersion, advection, expansion, catalysis.</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../transport.html#velocity-variation-and-gas-expansion">Velocity variation and gas expansion</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../transport.html#the-unit-conversion">The unit conversion</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../transport.html#initial-and-boundary-conditions-are-part-of-the-model">Initial and boundary conditions are part of the model.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../transport.html#method-of-lines-the-same-blocks-at-n-positions">Method of lines: the same blocks at N positions.</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../coupling.html">Gas–surface coupling</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../coupling.html#local-dependence">Local dependence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../coupling.html#spatial-dependence">Spatial dependence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../coupling.html#dynamic-surface-retain-both-state-blocks">Dynamic surface: retain both state blocks.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../coupling.html#pssh-solve-an-algebraic-surface-constraint">PSSH: solve an algebraic surface constraint.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../coupling.html#what-should-a-step-controller-check">What should a step controller check?</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../subspaces.html">Stoichiometric subspaces</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#species-range-mathbf-u-mathrm-r">Species range <span class="math notranslate nohighlight">\(\mathbf U^{\mathrm{R}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#species-invariants-mathbf-u-mathrm-n">Species invariants <span class="math notranslate nohighlight">\(\mathbf U^{\mathrm{N}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#active-rate-coordinates-mathbf-v-mathrm-r">Active rate coordinates <span class="math notranslate nohighlight">\(\mathbf V^{\mathrm{R}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#rate-null-space-mathbf-v-mathrm-n">Rate null space <span class="math notranslate nohighlight">\(\mathbf V^{\mathrm{N}}\)</span></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#species-coordinates-and-rate-coordinates-are-different">Species coordinates and rate coordinates are different.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#phase-block-svd-explains-the-pssh-construction">Phase-block SVD explains the PSSH construction.</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#how-circx-names-these-bases">How circx names these bases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#stoichiometric-svd-is-not-kinetic-mode-analysis">Stoichiometric SVD is not kinetic mode analysis</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../subspaces.html#change-the-rate-constants-keep-m">Change the rate constants, keep M</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../subspaces.html#recompute-the-chemical-jacobian">Recompute the chemical Jacobian</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../subspaces.html#when-no-surface-exists">When no surface exists</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../numerics.html">Chemical reduction and preconditioning</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#choose-coordinates-for-the-declared-model">Choose coordinates for the declared model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#remove-exact-null-directions">Remove exact null directions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#choose-independent-balances">Choose independent balances</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#balance-units-and-magnitudes">Balance units and magnitudes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#numerical-workflow">Numerical workflow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#why-the-implicit-derivative-must-survive-the-implementation">Why the implicit derivative must survive the implementation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#from-reaction-paths-to-kinetic-parameters">From reaction paths to kinetic parameters</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#structural-ambiguity">Structural ambiguity</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../numerics.html#experimental-identifiability">Experimental identifiability</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="gas_phase.html">Gas-only batch and CSTR example</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="gas_phase.html#circx-integration-path">circx integration path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gas_phase.html#known-trajectory-and-validation-target">Known trajectory and validation target</a></li>
+<li class="toctree-l2"><a class="reference internal" href="gas_phase.html#validated-reference-results">Validated reference results</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">When does a proposed reduction preserve a reactor trajectory?</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#what-does-subtracting-transport-recover">1. What does subtracting transport recover?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#which-rate-lumps-are-exact">2. Which rate lumps are exact?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#how-accurate-is-qe-under-flow">3. How accurate is QE under flow?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#when-does-pssh-miss-product">4. When does PSSH miss product?</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#what-has-been-verified">What has been verified?</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces, validation and reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../interface.html">Python problem interface</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../interface.html#equations-state-and-method">Equations, state and method</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../interface.html#semi-explicit-index-one-daes">Semi-explicit index-one DAEs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../interface.html#select-species-at-pssh-or-reactions-at-partial-equilibrium">Select species at PSSH or reactions at partial equilibrium</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../interface.html#adaptive-internal-steps-between-observations">Adaptive internal steps between observations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../interface.html#result-contract">Result contract</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../interface.html#registered-input-models">Registered input models</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../interface.html#transient-axial-beds-with-declared-surface-limits">Transient axial beds with declared surface limits</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../agents.html">Python users and coding agents</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../agents.html#connect-to-the-circx-mcp">Connect to the circx MCP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../agents.html#command-interface">Command interface</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../agents.html#verify-paper-references">Verify paper references</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../agents.html#feedback">Feedback</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../verification.html">Validation and release scope</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../verification.html#what-to-test-for-each-supported-path">What to test for each supported path</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../verification.html#reproduce-the-release-checks">Reproduce the release checks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../verification.html#reactor-reference-cases">Reactor reference cases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../verification.html#diffrax-trajectory-comparisons">Diffrax trajectory comparisons</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../verification.html#transient-catalytic-pde-benchmark">Transient catalytic PDE benchmark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../verification.html#analytical-controls">Analytical controls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../verification.html#a-scoped-first-release">A scoped first release</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../implementation.html">Implementation map</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../implementation.html#public-boundary">Public boundary</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../implementation.html#reaction-adapter-contract">Reaction-adapter contract</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../notation.html">Notation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../documentation.html">Building and editing this documentation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../documentation.html#mathematical-source">Mathematical source</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../documentation.html#documentation-organization">Documentation organization</a></li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">circx</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">When does a proposed reduction preserve a reactor trajectory?</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/examples/extent-proofs.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section class="tex2jax_ignore mathjax_ignore" id="when-does-a-proposed-reduction-preserve-a-reactor-trajectory">
+<h1>When does a proposed reduction preserve a reactor trajectory?<a class="headerlink" href="#when-does-a-proposed-reduction-preserve-a-reactor-trajectory" title="Link to this heading"></a></h1>
+<p>The three questions have different answers. A relation among named rates can
+preserve species production exactly. Quasi-equilibrium (QE) can give a bounded
+trajectory error at finite exchange speed. A pseudo-steady-state hypothesis
+(PSSH) can be exact during one feed segment and lose a finite amount of product
+in the next. The examples below use species inventories in mol, feeds in mol/s
+and first-order rate constants in <span class="math notranslate nohighlight">\(\mathrm{s}^{-1}\)</span>.</p>
+<section id="what-does-subtracting-transport-recover">
+<h2>1. What does subtracting transport recover?<a class="headerlink" href="#what-does-subtracting-transport-recover" title="Link to this heading"></a></h2>
+<p>For one finite volume, integrate its full species balance over the same time
+window as the measurements. With signed inward transport and fixed stoichiometry,</p>
+<div class="math notranslate nohighlight">
+\[
+\Delta\mathbf n-\Delta\mathbf n_{\rm tr}=\mathbf M\,\Delta\boldsymbol\xi .
+\]</div>
+<p>To see how omitting flow can create a spurious lump, take two independent
+chemical sources with <span class="math notranslate nohighlight">\(\mathbf M=\mathbf I_2\)</span>. Let them add <span class="math notranslate nohighlight">\((1,3)\)</span> and <span class="math notranslate nohighlight">\((4,1)\)</span>
+mol in successive windows. Suppose measured accumulation is <span class="math notranslate nohighlight">\((1/2,1/2)\)</span> and
+<span class="math notranslate nohighlight">\((1/5,1/5)\)</span> mol. Both raw rows point in the same direction. Their determinant
+is zero. Subtract the known net flows <span class="math notranslate nohighlight">\((-1/2,-5/2)\)</span> and <span class="math notranslate nohighlight">\((-19/5,-4/5)\)</span> mol.
+The corrected rows have determinant <span class="math notranslate nohighlight">\(1\times 1-3\times 4=-11\)</span>, so there are two
+independent chemical directions.</p>
+<p>For general <span class="math notranslate nohighlight">\(\mathbf M\)</span>, two extent vectors produce the same corrected change
+exactly when their difference lies in <span class="math notranslate nohighlight">\(\ker\mathbf M\)</span>. This follows by
+subtracting their two balances. Equal extra turnover in a forward and reverse
+pair is one such difference. Individual extents require further rate laws,
+measurements or constraints. If the solver already integrates each elementary
+rate, its extent is chemical by construction.</p>
+</section>
+<section id="which-rate-lumps-are-exact">
+<h2>2. Which rate lumps are exact?<a class="headerlink" href="#which-rate-lumps-are-exact" title="Link to this heading"></a></h2>
+<p>Let <span class="math notranslate nohighlight">\(\mathbf r\)</span> contain the original rates and <span class="math notranslate nohighlight">\(\mathbf q\)</span> the retained rates.
+At the same physical state, time, parameters and forcing, the full and lumped
+species vector fields coincide exactly when</p>
+<div class="math notranslate nohighlight">
+\[
+\mathbf M(\mathbf r-\mathbf C\mathbf q)=\mathbf 0 .
+\]</div>
+<p>Both vector fields contain the same transport. Subtract them to obtain the
+criterion. If it holds throughout the reachable domain, the same initial state
+and uniqueness of the initial-value problem give the same trajectory. Equality
+also holds for a fixed common observation map on those species. An isotope
+sensor that sees directional exchange needs its own output check. Agreement
+of parameter derivatives requires equality in a parameter neighborhood and
+differentiability there.</p>
+<p><strong>Three parallel elementary routes.</strong> Let <span class="math notranslate nohighlight">\(A\)</span> form <span class="math notranslate nohighlight">\(B\)</span>, <span class="math notranslate nohighlight">\(C\)</span> and <span class="math notranslate nohighlight">\(D\)</span> in separate
+first-order steps with rate constants <span class="math notranslate nohighlight">\(k\)</span>, <span class="math notranslate nohighlight">\(2k\)</span>, and <span class="math notranslate nohighlight">\(3k\)</span>. One named rate
+<span class="math notranslate nohighlight">\(q=k n_A\)</span> gives all three rates. The effective column is
+<span class="math notranslate nohighlight">\(\boldsymbol\nu_1+2\boldsymbol\nu_2+3\boldsymbol\nu_3\)</span>. Multiplying it by
+<span class="math notranslate nohighlight">\(q\)</span> reproduces every individual species balance for any feed. All three routes
+in this example are irreversible. Their exact lump therefore gives no basis
+for imposing a reversible equilibrium condition.</p>
+<p><strong>A broader combination.</strong> Suppose two retained rates are <span class="math notranslate nohighlight">\(a\)</span> and <span class="math notranslate nohighlight">\(b\)</span>, and
+the third satisfies <span class="math notranslate nohighlight">\(r_3=a+b\)</span>. The effective columns are
+<span class="math notranslate nohighlight">\(\boldsymbol\nu_1+\boldsymbol\nu_3\)</span> and
+<span class="math notranslate nohighlight">\(\boldsymbol\nu_2+\boldsymbol\nu_3\)</span>. Expanding the two matrix products
+proves equality without requiring a proportional pair. For a counterexample
+to inference from one training feed, suppose the true law is
+<span class="math notranslate nohighlight">\(r_3=a+b+\kappa u\)</span>, with <span class="math notranslate nohighlight">\(u\)</span> a controlled input. Every training point at
+<span class="math notranslate nohighlight">\(u=0\)</span> fits the proposed lump exactly. Switching to <span class="math notranslate nohighlight">\(u=1\)</span> causes an immediate
+source error <span class="math notranslate nohighlight">\(\kappa\boldsymbol\nu_3\)</span> wherever that column and <span class="math notranslate nohighlight">\(\kappa\)</span> are
+nonzero.</p>
+</section>
+<section id="how-accurate-is-qe-under-flow">
+<h2>3. How accurate is QE under flow?<a class="headerlink" href="#how-accurate-is-qe-under-flow" title="Link to this heading"></a></h2>
+<p>Feed <span class="math notranslate nohighlight">\(A\)</span> at constant <span class="math notranslate nohighlight">\(q\geq0\)</span> into an <span class="math notranslate nohighlight">\(A\rightleftharpoons B\)</span> pool. Both rate
+constants are <span class="math notranslate nohighlight">\(k&gt;0\)</span> and initially <span class="math notranslate nohighlight">\(A=B\)</span>. Here the species letters denote molar
+inventories. Adding the balances gives <span class="math notranslate nohighlight">\(A+B=A(0)+B(0)+qt\)</span>. Subtracting them,
+with <span class="math notranslate nohighlight">\(d=A-B\)</span>, gives</p>
+<div class="math notranslate nohighlight">
+\[
+\dot d=q-2kd,\qquad d(0)=0 .
+\]</div>
+<p>QE divides the total pool equally. Solving the scalar equation gives its exact
+error in either species for every <span class="math notranslate nohighlight">\(t\geq0\)</span>,</p>
+<div class="math notranslate nohighlight">
+\[
+|B_{\rm QE}(t)-B(t)|=\frac{q}{4k}\bigl(1-e^{-2kt}\bigr).
+\]</div>
+<p>The sharp uniform bound is <span class="math notranslate nohighlight">\(q/(4k)\)</span>. A species allowance <span class="math notranslate nohighlight">\(\epsilon&gt;0\)</span> thus
+requires <span class="math notranslate nohighlight">\(k\geq q/(4\epsilon)\)</span> for an arbitrarily long segment with this
+initialization. With <span class="math notranslate nohighlight">\(q=1\)</span> and <span class="math notranslate nohighlight">\(k=500\)</span>, the bound is <span class="math notranslate nohighlight">\(0.0005\)</span> mol.
+The feed-sensitivity error is at most <span class="math notranslate nohighlight">\(1/(4k)\)</span> seconds when initial
+inventories and <span class="math notranslate nohighlight">\(k\)</span> are held fixed. The Lean proof of the state bound uses
+the differential laws and the invariant interval <span class="math notranslate nohighlight">\(0\leq d\leq q/(2k)\)</span>.
+It does not depend on the time grid or on evaluating an exponential numerically.</p>
+<p><strong>Two reversible steps sharing an intermediate.</strong> Feed <span class="math notranslate nohighlight">\(A\)</span> into
+<span class="math notranslate nohighlight">\(A\rightleftharpoons B\rightleftharpoons C\)</span> with both directions of both
+steps at rate constant <span class="math notranslate nohighlight">\(k\)</span>. Start with equal inventories. Two independent
+departures from the equal-pool QE state are <span class="math notranslate nohighlight">\(u=A-C\)</span> and <span class="math notranslate nohighlight">\(v=A-2B+C\)</span>.
+Their balances are <span class="math notranslate nohighlight">\(\dot u=q-ku\)</span> and <span class="math notranslate nohighlight">\(\dot v=q-3kv\)</span>. Thus
+<span class="math notranslate nohighlight">\(0\leq u\leq q/k\)</span> and <span class="math notranslate nohighlight">\(0\leq v\leq q/(3k)\)</span> for the entire segment.
+Writing <span class="math notranslate nohighlight">\(\bar n=(A+B+C)/3\)</span>, the three deviations are
+<span class="math notranslate nohighlight">\((u/2+v/6,-v/3,-u/2+v/6)\)</span>. It follows that the error in every species is at
+most <span class="math notranslate nohighlight">\(5q/(9k)\)</span> mol. Both modes must be considered when selecting both steps.</p>
+</section>
+<section id="when-does-pssh-miss-product">
+<h2>4. When does PSSH miss product?<a class="headerlink" href="#when-does-pssh-miss-product" title="Link to this heading"></a></h2>
+<p>Feed a well-mixed inventory <span class="math notranslate nohighlight">\(C\)</span> at rate <span class="math notranslate nohighlight">\(s\)</span> and let it react irreversibly to
+product <span class="math notranslate nohighlight">\(P\)</span> at rate <span class="math notranslate nohighlight">\(kC\)</span>. Its balance is <span class="math notranslate nohighlight">\(\dot C=s-kC\)</span>. If <span class="math notranslate nohighlight">\(s\)</span> is constant
+and <span class="math notranslate nohighlight">\(C(0)=s/k\)</span>, PSSH is exact. The chemical source for <span class="math notranslate nohighlight">\(C\)</span> is <span class="math notranslate nohighlight">\(-s\)</span> even though
+its accumulation vanishes.</p>
+<p>Now increase the feed from <span class="math notranslate nohighlight">\(s_0\)</span> to <span class="math notranslate nohighlight">\(s_1&gt;s_0\)</span> at time zero, starting at the
+old root. PSSH immediately assigns <span class="math notranslate nohighlight">\(C_{\rm PSSH}=s_1/k\)</span>. The full inventory
+is continuous. Its error has the exact magnitude</p>
+<div class="math notranslate nohighlight">
+\[
+C_{\rm PSSH}-C(t)=\frac{s_1-s_0}{k}e^{-kt}.
+\]</div>
+<p>Adding the balances for <span class="math notranslate nohighlight">\(C\)</span> and <span class="math notranslate nohighlight">\(P\)</span> gives a second result. If the reduced model
+starts with the same <span class="math notranslate nohighlight">\(P(0)\)</span> and produces <span class="math notranslate nohighlight">\(P\)</span> at rate <span class="math notranslate nohighlight">\(s_1\)</span>, its excess product is</p>
+<div class="math notranslate nohighlight">
+\[
+P_{\rm PSSH}(t)-P(t)=C(t)-C(0)
+  =\frac{s_1-s_0}{k}\bigl(1-e^{-kt}\bigr).
+\]</div>
+<p>For a switch from 1 to 2 mol/s with <span class="math notranslate nohighlight">\(k=250\)</span>, PSSH initially misses <span class="math notranslate nohighlight">\(0.004\)</span> mol
+of intermediate inventory. At 0.04 s its error in <span class="math notranslate nohighlight">\(C\)</span> is below
+<span class="math notranslate nohighlight">\(0.0000002\)</span> mol, while excess product exceeds <span class="math notranslate nohighlight">\(0.00399\)</span> mol. The local PSSH
+screen passes at this later time. The product balance still records the
+inventory filled during the transient. A solver that keeps the full balance
+through the front and transfers the accumulated inventories at a switch
+can be checked against both formulas.</p>
+</section>
+<section id="what-has-been-verified">
+<h2>What has been verified?<a class="headerlink" href="#what-has-been-verified" title="Link to this heading"></a></h2>
+<p>The Lean file checks the balance cancellation and kernel criterion, both
+multirate identities, continuous-time QE bounds for the pair and chain, the
+constant-feed PSSH result, the feed-step inventory bound and the product
+error identity. The exponential expressions above give independent closed-form
+solutions of the same equations. The JAX tests compare the circx partition
+with these predictions, including the post-switch case where a local check
+passes after cumulative product has diverged.</p>
+<p>To repeat the formal check from the repository root with the Lean toolchain
+manager installed, run</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>--branch<span class="w"> </span>v4.19.0<span class="w"> </span>https://github.com/leanprover-community/mathlib4.git<span class="w"> </span>build/mathlib4
+bash<span class="w"> </span>benchmarks/verification/extent_reduction/check.sh<span class="w"> </span>build/mathlib4
+</pre></div>
+</div>
+<p>Run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">pytest</span> <span class="pre">-q</span> <span class="pre">tests/test_extent_reduction.py</span> <span class="pre">tests/test_extent_proof_cases.py</span></code>
+against the installed circx candidate for the implementation comparisons.
+Transferring these bounds to another reactor requires its own kinetics,
+transport, forcing and consistent initial conditions. For an inverse problem,
+check the coupled fields, observations and sensitivities over the switching schedule.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="gas_phase.html" class="btn btn-neutral float-left" title="Gas-only batch and CSTR example" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../interface.html" class="btn btn-neutral float-right" title="Python problem interface" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, circx contributors.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
