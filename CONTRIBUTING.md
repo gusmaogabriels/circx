@@ -55,3 +55,10 @@ destination repository before fast-forwarding `main`.
    wheel, source distribution and `SHA256SUMS` as assets of the GitHub Release.
    Check the published assets and the Zenodo version DOI. Activate and verify
    the tagged documentation on Read the Docs.
+5. For the first PyPI release, register a pending trusted publisher for project
+   `circx`, owner `gusmaogabriels`, repository `circx`, workflow
+   `publish-pypi.yml` and environment `pypi`. Restrict that GitHub environment
+   to `main`. Run the **publish a GitHub release to PyPI** workflow from `main`
+   with the published tag. It verifies the GitHub wheel and source archive and
+   uploads each file still missing on PyPI. A retry checks existing SHA-256
+   hashes before continuing. [PyPI trusted publisher setup](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)

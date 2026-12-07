@@ -1,0 +1,61 @@
+name: publish a GitHub release to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published circx release tag, for example v0.1.0
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: pypi-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'gusmaogabriels/circx' &&
+      github.repository_id == '1486362954' &&
+      github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/project/circx/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the GitHub release and compare PyPI file hashes
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 scripts/prepare_pypi_release.py "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      - if: steps.verify.outputs.pending == 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pypi-dist
+      - name: Verify both published hashes on PyPI
+        if: steps.verify.outputs.pending == 'true'
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          HASHES: ${{ steps.verify.outputs.hashes }}
+        run: |
+          for attempt in {1..12}; do
+            echo "Checking PyPI file hashes (attempt $attempt)"
+            if curl -fsS --max-time 15 "https://pypi.org/pypi/circx/${RELEASE_TAG#v}/json" |
+               jq -e --argjson expected "$HASHES" --arg version "${RELEASE_TAG#v}" '
+                 .info.name == "circx" and .info.version == $version and
+                 (.urls | length) == 2 and all(.urls[]; .yanked == false) and
+                 (INDEX(.urls[]; .filename) | map_values(.digests.sha256)) == $expected'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
