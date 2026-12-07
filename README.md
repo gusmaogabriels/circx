@@ -7,14 +7,20 @@ circx integrates stiff ordinary differential equations (ODEs) and regular
 index-one differential-algebraic equations (DAEs) in JAX. It also provides
 a constrained plug-flow reactor solver and explicit reactor models.
 
-Install circx from this checkout to use its command line.
+Install the released CLI in a Python 3.11 or newer environment.
 
 ```sh
-python -m pip install .
+python -m pip install https://github.com/gusmaogabriels/circx/releases/download/v0.1.0/circx-0.1.0-py3-none-any.whl
 circx --help
 circx capabilities
-circx validate examples/inputs/oscillator.json
-circx simulate examples/inputs/oscillator.json --output results/oscillator
+```
+
+Download the oscillator input into a fresh directory, then validate and run it.
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.1.0/examples/inputs/oscillator.json
+circx validate oscillator.json
+circx simulate oscillator.json --output results/oscillator
 ```
 
 The simulation writes its input, summary and trajectory to `results/oscillator`.
@@ -66,4 +72,4 @@ shows how to calculate a heat capacity from tabulated coefficients.
 The [data notice](DATA-SOURCES.md) identifies the datasets and their sources.
 
 For publications using circx, cite the version used in the calculation.
-The [software citation](CITATION.cff) gives the author, title and version.
+The [software citation](CITATION.cff) gives the author, title and version DOI.
