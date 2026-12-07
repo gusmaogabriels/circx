@@ -18,8 +18,8 @@ circx simulate examples/inputs/oscillator.json --output results/oscillator
 ```
 
 The simulation writes its input, summary and trajectory to `results/oscillator`.
-Agents can use GitHub's hosted Model Context Protocol (MCP) server to find circx and read the
-[CLI guide](docs/source/agents.md#connect-through-github-mcp).
+Agents can get example inputs and local CLI commands from the public
+[circx MCP service](https://gusmaogabriels.github.io/circx/mcp/).
 You can also run a model from Python.
 
 ```python
@@ -59,7 +59,9 @@ See [the interface guide](docs/source/interface.md) and
 The reactor examples compare computed flows, surface coverages and isotope
 signals with numerical references for specified inputs. The
 [benchmark guide](examples/validation/README.md) gives the conditions and
-checksums for each case. A separate [thermochemistry example](examples/thermochemistry/README.md)
+checksums for each case. The [paper reference checks](docs/source/agents.md#verify-paper-references)
+cover the 17 campaign files and the Harrick regression tests.
+A separate [thermochemistry example](examples/thermochemistry/README.md)
 shows how to calculate a heat capacity from tabulated coefficients.
 The [data notice](DATA-SOURCES.md) identifies the datasets and their sources.
 

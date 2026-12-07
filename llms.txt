@@ -8,8 +8,10 @@ circx 0.1.0 provides numerical integration and constraints in JAX.
 - docs/source/agents.md: CLI commands, registered JSON inputs and output files
 - docs/source/verification.md: numerical qualification limits
 
-[GitHub's read-only MCP endpoint](https://api.githubcopilot.com/mcp/x/repos/readonly)
-Search for `repo:gusmaogabriels/circx` and read `docs/source/agents.md` for the CLI workflow.
+[Public circx MCP setup](https://gusmaogabriels.github.io/circx/mcp/)
+Connect to `https://circx-mcp-31437449809.us-east1.run.app/mcp` with Streamable HTTP and authentication set to None.
+Call `cli_guide` for local commands or `example_input` for a registered model input.
+[Paper file hashes and Harrick tests](docs/source/agents.md#verify-paper-references)
 
 Start with `circx capabilities`. Run `circx skill` for the bundled diagnostic and issue-reporting workflow. Inspect `circx schema` for registered models
 and run `circx validate INPUT.json` before execution. Numerical simulations

@@ -3,17 +3,13 @@
 People and agents share the same numerical methods, input checks and result
 contracts. Start with capability discovery before selecting a model.
 
-## Connect through GitHub MCP
+## Connect to the circx MCP
 
-Set the server URL in your MCP client to
-`https://api.githubcopilot.com/mcp/x/repos/readonly` and sign in to GitHub
-with an account that can read the repository.
-[GitHub MCP connection guide](https://github.com/github/github-mcp-server/blob/main/docs/remote-server.md)
-
-Use `search_repositories` with the query `repo:gusmaogabriels/circx`.
-Use `get_file_contents` to read `docs/source/agents.md` and
-`examples/inputs/oscillator.json` in that repository. For a versioned run,
-read the files at the same tag or commit you check out locally.
+Choose **Streamable HTTP** in your MCP client, set authentication to **None**,
+and enter `https://circx-mcp-31437449809.us-east1.run.app/mcp`.
+Call `cli_guide` for the solver revision and local commands. Call `example_input`
+with `{"name": "oscillator"}` and pass the returned `spec` to `validate_input`.
+The local CLI example below runs the same oscillator. [Connection guide](https://gusmaogabriels.github.io/circx/mcp/)
 
 ## Command interface
 
@@ -49,6 +45,20 @@ all states, times and acceptance diagnostics.
 Exit codes are 0 for success, 2 for invalid input or an artifact-path error and
 3 for a reported numerical failure. Inspect structured output and the saved
 history, not only the process exit code.
+
+## Verify paper references
+
+From the checkout root, verify the 17 campaign file hashes and run the two
+Harrick regression tests.
+
+```sh
+python -m pip install '.[test]'
+shasum -a 256 -c examples/validation/paper-reference-sha256.txt
+python -m pytest -q tests/identifiability/test_harrick.py
+```
+
+The [pinned paper replay guide](https://github.com/gusmaogabriels/circx/blob/ed4f5ff523659e1998694e985131c7379d3dadf6/examples/validation/README.md#identifiability-paper-replay)
+also covers the separate dense E1 input held by TCAT.
 
 ## Feedback
 
