@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.gusmaogabriels/circx",
+  "title": "circx",
+  "description": "Discover the circx CLI, load reactor and oscillator examples, and validate numerical model inputs.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/gusmaogabriels/circx",
+  "remotes": [
+    {"type": "streamable-http", "url": "https://circx-mcp-31437449809.us-east1.run.app/mcp"}
+  ]
+}

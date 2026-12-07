@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect to the circx MCP</title>
+  <meta name="description" content="Connect an MCP client to circx, explore runnable examples, and validate model inputs.">
+  <link rel="alternate" type="application/json" href="../server.json" title="circx MCP metadata">
+  <style>
+    :root { color-scheme: light; font: 17px/1.55 Inter, system-ui, sans-serif; color: #193b3c; background: #fbfcfa; }
+    * { box-sizing: border-box; }
+    main { width: min(100% - 2.4rem, 42rem); margin: clamp(2.4rem, 8vh, 6rem) auto; }
+    img { max-width: 8.5rem; height: auto; display: block; }
+    h1 { margin: 2.1rem 0 .7rem; font-size: clamp(2rem, 5.5vw, 3rem); line-height: 1.12; letter-spacing: -.035em; }
+    p { margin: 0 0 1.15rem; } label { display: block; margin: 1.6rem 0 .35rem; font-weight: 650; }
+    .address { display: flex; align-items: stretch; gap: .5rem; margin-bottom: 1.5rem; }
+    input, button { border-radius: .35rem; font: inherit; }
+    input { min-width: 0; flex: 1; padding: .7rem; background: white; border: 1px solid #acb9b7; font: .86rem/1.5 ui-monospace, monospace; }
+    button { color: white; background: #154344; border: 0; font-weight: 650; padding: .55rem .95rem; cursor: pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #bc683f; outline-offset: 2px; }
+    code { font-size: .93em; } nav { border-top: 1px solid #d8dfdd; padding-top: 1.15rem; display: flex; gap: 1.1rem; flex-wrap: wrap; }
+    a { color: #135a55; text-underline-offset: .16em; }
+    @media (max-width: 30rem) { .address { flex-wrap: wrap; } input { flex-basis: 100%; } }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="https://github.com/gusmaogabriels/circx"><img src="circx-logo.png" alt="circx source repository" width="150"></a>
+    <h1>Connect to the circx MCP</h1>
+    <p>Add a remote server in your MCP client. Select <strong>Streamable HTTP</strong>
+      and leave authentication set to <strong>None</strong>.</p>
+    <label for="endpoint">Server URL</label>
+    <div class="address">
+      <input id="endpoint" readonly value="https://circx-mcp-31437449809.us-east1.run.app/mcp" spellcheck="false">
+      <button type="button" id="copy" aria-live="polite" hidden>Copy URL</button>
+    </div>
+    <p>Call <code>cli_guide</code> for the installation and run commands. Call
+      <code>example_input</code> with <code>oscillator</code>, <code>batch</code>,
+      or <code>cstr</code>, then pass the returned <code>spec</code> to
+      <code>validate_input</code>. Use <code>input_schema</code> to build your own model.</p>
+    <p>The hosted service validates inputs. Run <code>circx simulate</code> on
+      your machine to compute and save a trajectory.</p>
+    <nav aria-label="Project resources">
+      <a href="https://circx-mcp-31437449809.us-east1.run.app/mcp">Live endpoint</a>
+      <a href="https://github.com/gusmaogabriels/circx/blob/main/docs/source/agents.md#command-interface">CLI guide</a>
+      <a href="../server.json">Connection metadata</a>
+    </nav>
+  </main>
+  <script>
+    const button = document.getElementById('copy');
+    const address = document.getElementById('endpoint');
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(address.value);
+        button.textContent = 'Copied';
+      } catch {
+        address.focus();
+        address.select();
+        button.textContent = 'URL selected';
+      }
+    });
+  </script>
+</body>
+</html>

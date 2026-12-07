@@ -1,0 +1,32 @@
+name: Publish circx MCP metadata
+on:
+  push:
+    branches: [gh-pages]
+    paths: [server.json]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the public manifest at this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/server.json?ref=$GITHUB_SHA" > server.json
+      - name: Verify the registry publisher
+        run: |
+          curl --fail --silent --show-error --location --output publisher.tar.gz \
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.23/mcp-publisher_linux_amd64.tar.gz
+          echo 'd338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c  publisher.tar.gz' | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+      - name: Publish the remote server
+        run: |
+          ./mcp-publisher validate server.json
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish server.json
