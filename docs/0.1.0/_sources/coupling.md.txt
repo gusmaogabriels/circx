@@ -83,6 +83,31 @@ The displayed block form treats transport coefficients as prescribed. If velocit
 
 The pseudo-steady-state hypothesis (PSSH) replaces fast surface dynamics by a local algebraic balance. It does not require the gas to be steady.
 
+
+```{raw} html
+<figure class="pssh-schematic" id="pssh-coupling" aria-labelledby="pssh-title">
+  <figcaption class="figure-heading" id="pssh-title">How a gas state determines the surface root and the gas derivative</figcaption>
+  <ol class="pssh-flow">
+    <li>
+      <strong>Gas state at node <i>i</i></strong>
+      <span class="math notranslate nohighlight">\(\mathbf c_{\mathrm g,i}\)</span>
+      <span>Supply the current gas concentrations, temperature and kinetic parameters.</span>
+    </li>
+    <li>
+      <strong>Surface root</strong>
+      <span class="math notranslate nohighlight">\(\mathbf A_*\mathbf r_i=\mathbf 0\)</span>
+      <span>Solve for the independent coverages on the selected branch. Evaluate the directional rates at that root.</span>
+    </li>
+    <li>
+      <strong>Gas derivative</strong>
+      <span class="math notranslate nohighlight">\(\mathcal T_i+\kappa\mathbf M_{\mathrm g}\mathbf r_i\)</span>
+      <span>Add the local chemical source to transport from neighboring gas states.</span>
+    </li>
+  </ol>
+  <p class="pssh-return">Integrate the gas balance. At each new gas evaluation, solve the surface constraint again.</p>
+</figure>
+```
+
 ```{math}
 :label: eq-coupling-3
 \mathbf c_*=\mathbf c_{*,0}+\mathbf U_*^{\mathrm{R}}\mathbf q

@@ -9,7 +9,7 @@
   <title>Gas–surface coupling &mdash; circx solvers and applications</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=4cb52861" />
+      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=d9f686ba" />
       <link rel="stylesheet" type="text/css" href="_static/navigation.css?v=f8aabd7f" />
       <link rel="stylesheet" type="text/css" href="_static/decay-refinement.css?v=0e6875a1" />
 
@@ -320,7 +320,27 @@
 <section id="pssh-solve-an-algebraic-surface-constraint">
 <h2>PSSH: solve an algebraic surface constraint.<a class="headerlink" href="#pssh-solve-an-algebraic-surface-constraint" title="Link to this heading"></a></h2>
 <p>The pseudo-steady-state hypothesis (PSSH) replaces fast surface dynamics by a local algebraic balance. It does not require the gas to be steady.</p>
-<div class="math notranslate nohighlight" id="equation-eq-coupling-3">
+<figure class="pssh-schematic" id="pssh-coupling" aria-labelledby="pssh-title">
+  <figcaption class="figure-heading" id="pssh-title">How a gas state determines the surface root and the gas derivative</figcaption>
+  <ol class="pssh-flow">
+    <li>
+      <strong>Gas state at node <i>i</i></strong>
+      <span class="math notranslate nohighlight">\(\mathbf c_{\mathrm g,i}\)</span>
+      <span>Supply the current gas concentrations, temperature and kinetic parameters.</span>
+    </li>
+    <li>
+      <strong>Surface root</strong>
+      <span class="math notranslate nohighlight">\(\mathbf A_*\mathbf r_i=\mathbf 0\)</span>
+      <span>Solve for the independent coverages on the selected branch. Evaluate the directional rates at that root.</span>
+    </li>
+    <li>
+      <strong>Gas derivative</strong>
+      <span class="math notranslate nohighlight">\(\mathcal T_i+\kappa\mathbf M_{\mathrm g}\mathbf r_i\)</span>
+      <span>Add the local chemical source to transport from neighboring gas states.</span>
+    </li>
+  </ol>
+  <p class="pssh-return">Integrate the gas balance. At each new gas evaluation, solve the surface constraint again.</p>
+</figure><div class="math notranslate nohighlight" id="equation-eq-coupling-3">
 <span class="eqno">(44)<a class="headerlink" href="#equation-eq-coupling-3" title="Link to this equation"></a></span>\[\mathbf c_*=\mathbf c_{*,0}+\mathbf U_*^{\mathrm{R}}\mathbf q\]</div>
 <div class="math notranslate nohighlight" id="equation-eq-coupling-4">
 <span class="eqno">(45)<a class="headerlink" href="#equation-eq-coupling-4" title="Link to this equation"></a></span>\[\mathbf g(\mathbf c_{\mathrm g},\mathbf q,\mathbf p)=\mathbf A_*\mathbf r=\mathbf0\]</div>
