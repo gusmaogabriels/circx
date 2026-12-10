@@ -2,23 +2,27 @@
 
 **Coupled Integration, Reduction, and Constraints in JAX**
 
-circx works with dynamical equations, algebraic constraints, structural
-reductions and their derivatives. Chemical kinetics and reactor modeling form
-an application layer. The general callback path does not require a chemical
-mechanism or a surface phase.
+circx integrates ordinary differential equations and regular, semi-explicit
+index-one differential-algebraic equations. It also provides structural
+reductions, sensitivities, and specialized reactor models.
 
-Start with an ordinary differential equation and the
-[non-chemical oscillator example](examples/oscillator.md). Then explore
-[problem families](problems.md), [structural methods](structure.md) or the
-[reaction–reactor formulation](formulation.md).
+**[Solve your first ODE](getting_started.md)** to install circx from PyPI,
+run a model in Python, and compare its trajectory endpoint with an exact solution.
 
-The [implementation map](implementation.md) and [validation scope](verification.md)
-distinguish existing numerical paths from broader mathematical families. The
-[public Python interface](interface.md) supports ODEs and regular semi-explicit
-index-one DAEs. The [agent commands](agents.md) describe the registered JSON
-models.
+## Work with a model
+
+- [Python interface](interface.md) for defining equations, setting constraints, and inspecting solver results.
+- [Command-line and agent guide](agents.md) for validating a JSON model, running a simulation locally, and finding the output files.
+- [Mechanical oscillator](examples/oscillator.md) and [gas-phase reactor](examples/gas_phase.md) for worked examples with independent checks.
+
+## Understand the calculations
+
+- [Problem families](problems.md) and [structural methods](structure.md) for the mathematical assumptions.
+- [Reactor formulation](formulation.md) and [gas and surface coupling](coupling.md) for how rates enter reactor balances.
+- [Implementation map](implementation.md) and [verification](verification.md) for supported numerical paths and their validation evidence.
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: Start here
 
@@ -27,6 +31,7 @@ examples/oscillator
 ```
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: Numerical concepts
 
@@ -35,6 +40,7 @@ structure
 ```
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: Kinetics and reactor applications
 
@@ -50,6 +56,7 @@ examples/extent-proofs
 ```
 
 ```{toctree}
+:hidden:
 :maxdepth: 1
 :caption: Interfaces, validation and reference
 
