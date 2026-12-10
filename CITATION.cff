@@ -7,6 +7,7 @@ authors:
     given-names: Gabriel S.
   - family-names: Medford
     given-names: Andrew J.
+    orcid: https://orcid.org/0000-0001-8311-9581
 version: "0.1.0"
 doi: 10.5281/zenodo.24916796
 license: MIT
