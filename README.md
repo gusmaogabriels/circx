@@ -72,4 +72,4 @@ shows how to calculate a heat capacity from tabulated coefficients.
 The [data notice](DATA-SOURCES.md) identifies the datasets and their sources.
 
 For publications using circx, cite the version used in the calculation.
-The [software citation](CITATION.cff) gives the author, title and version DOI.
+The [software citation](CITATION.cff) gives the authors, title and version DOI.
