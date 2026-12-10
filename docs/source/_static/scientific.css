@@ -145,3 +145,54 @@
   .coupling-controls { display: none; }
   .coupling-figure [data-balance] { display: revert !important; }
 }
+
+/* Gas evolution with a local algebraic surface closure. */
+.pssh-schematic {
+  container-type: inline-size;
+  margin: 1.5rem 0;
+  padding-block: 1rem;
+  border-block: 1px solid var(--line);
+}
+.rst-content ol.pssh-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+  margin: 1rem 0 0;
+}
+.rst-content .pssh-flow li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: .55rem;
+  margin: 0;
+  padding: .85rem;
+  border-top: 2px solid var(--teal);
+  background: #f4f8f9;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.pssh-flow li strong { color: var(--teal); }
+.rst-content .pssh-flow li:nth-child(2) { border-color: var(--brown); background: #faf7f3; }
+.pssh-flow li:nth-child(2) strong { color: var(--brown); }
+.pssh-flow li + li::before {
+  content: "";
+  position: absolute;
+  left: -1.3rem;
+  top: 50%;
+  width: .55rem;
+  height: .55rem;
+  border: solid var(--muted);
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.rst-content .pssh-return {
+  margin: .6rem 0 0;
+  padding: .5rem .85rem 0;
+  border-top: 1px dashed var(--teal);
+  color: var(--teal);
+  font-size: .9rem;
+}
+@container (max-width: 40rem) {
+  .rst-content ol.pssh-flow { grid-template-columns: 1fr; gap: 1.4rem; }
+  .pssh-flow li + li::before { top: -1rem; left: 50%; transform: rotate(135deg); }
+}
