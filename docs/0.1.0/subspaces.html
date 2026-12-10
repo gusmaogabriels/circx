@@ -9,7 +9,9 @@
   <title>Stoichiometric subspaces &mdash; circx solvers and applications</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=aa6fba29" />
+      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=4cb52861" />
+      <link rel="stylesheet" type="text/css" href="_static/navigation.css?v=f8aabd7f" />
+      <link rel="stylesheet" type="text/css" href="_static/decay-refinement.css?v=0e6875a1" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
@@ -19,6 +21,8 @@
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script>window.MathJax = {"tex": {"tags": "ams", "useLabelIds": true}, "options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+      <script src="_static/navigation.js?v=d9302f3e"></script>
+      <script src="_static/decay-refinement.js?v=9226d00c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -26,11 +30,15 @@
     <link rel="prev" title="Gas–surface coupling" href="coupling.html" /> 
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
+   
+  <a class="circx-skip" href="#circx-content">Skip to content</a>
+
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
+  
 
           
           
@@ -45,12 +53,16 @@
     <input type="hidden" name="area" value="default" />
   </form>
 </div>
+  <span class="circx-release">Version 0.1.0</span>
+
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start with a dynamical system</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="getting_started.html#a-usable-interface-today">A usable interface today</a></li>
-<li class="toctree-l2"><a class="reference internal" href="getting_started.html#which-interface-is-which">Which interface is which?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Solve your first ODE</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#install-circx">Install circx</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#run-the-model">Run the model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#check-the-result">Check the result</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#use-the-solver-with-your-own-model">Use the solver with your own model</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a><ul>
@@ -215,8 +227,9 @@
     </nav>
 
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
-          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href="index.html">circx</a>
+  <a href="index.html">circx <span>0.1.0</span></a>
+  <button class="circx-menu" type="button" aria-expanded="false" hidden>Menu</button>
+
       </nav>
 
       <div class="wy-nav-content">
@@ -232,6 +245,7 @@
   <hr/>
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+  <div id="circx-content" tabindex="-1">
            <div itemprop="articleBody">
              
   <section class="tex2jax_ignore mathjax_ignore" id="stoichiometric-subspaces">
@@ -330,7 +344,8 @@
 
 
            </div>
-          </div>
+          </div></div>
+
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="coupling.html" class="btn btn-neutral float-left" title="Gas–surface coupling" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="numerics.html" class="btn btn-neutral float-right" title="Chemical reduction and preconditioning" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>

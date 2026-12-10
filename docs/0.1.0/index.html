@@ -9,7 +9,9 @@
   <title>circx &mdash; circx solvers and applications</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=aa6fba29" />
+      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=4cb52861" />
+      <link rel="stylesheet" type="text/css" href="_static/navigation.css?v=f8aabd7f" />
+      <link rel="stylesheet" type="text/css" href="_static/decay-refinement.css?v=0e6875a1" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
@@ -17,17 +19,23 @@
       <script src="_static/documentation_options.js?v=01f34227"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="_static/navigation.js?v=d9302f3e"></script>
+      <script src="_static/decay-refinement.js?v=9226d00c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Start with a dynamical system" href="getting_started.html" /> 
+    <link rel="next" title="Solve your first ODE" href="getting_started.html" /> 
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
+   
+  <a class="circx-skip" href="#circx-content">Skip to content</a>
+
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
+  
 
           
           
@@ -42,12 +50,16 @@
     <input type="hidden" name="area" value="default" />
   </form>
 </div>
+  <span class="circx-release">Version 0.1.0</span>
+
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start with a dynamical system</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="getting_started.html#a-usable-interface-today">A usable interface today</a></li>
-<li class="toctree-l2"><a class="reference internal" href="getting_started.html#which-interface-is-which">Which interface is which?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Solve your first ODE</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#install-circx">Install circx</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#run-the-model">Run the model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#check-the-result">Check the result</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#use-the-solver-with-your-own-model">Use the solver with your own model</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a><ul>
@@ -212,8 +224,9 @@
     </nav>
 
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
-          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href="#">circx</a>
+  <a href="#">circx <span>0.1.0</span></a>
+  <button class="circx-menu" type="button" aria-expanded="false" hidden>Menu</button>
+
       </nav>
 
       <div class="wy-nav-content">
@@ -229,70 +242,49 @@
   <hr/>
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+  <div id="circx-content" tabindex="-1">
            <div itemprop="articleBody">
              
   <section class="tex2jax_ignore mathjax_ignore" id="circx">
 <h1>circx<a class="headerlink" href="#circx" title="Link to this heading"></a></h1>
 <p><strong>Coupled Integration, Reduction, and Constraints in JAX</strong></p>
-<p>circx works with dynamical equations, algebraic constraints, structural
-reductions and their derivatives. Chemical kinetics and reactor modeling form
-an application layer. The general callback path does not require a chemical
-mechanism or a surface phase.</p>
-<p>Start with an ordinary differential equation and the
-<a class="reference internal" href="examples/oscillator.html"><span class="std std-doc">non-chemical oscillator example</span></a>. Then explore
-<a class="reference internal" href="problems.html"><span class="std std-doc">problem families</span></a>, <a class="reference internal" href="structure.html"><span class="std std-doc">structural methods</span></a> or the
-<a class="reference internal" href="formulation.html"><span class="std std-doc">reaction–reactor formulation</span></a>.</p>
-<p>The <a class="reference internal" href="implementation.html"><span class="std std-doc">implementation map</span></a> and <a class="reference internal" href="verification.html"><span class="std std-doc">validation scope</span></a>
-distinguish existing numerical paths from broader mathematical families. The
-<a class="reference internal" href="interface.html"><span class="std std-doc">public Python interface</span></a> supports ODEs and regular semi-explicit
-index-one DAEs. The <a class="reference internal" href="agents.html"><span class="std std-doc">agent commands</span></a> describe the registered JSON
-models.</p>
-<div class="toctree-wrapper compound">
-<p class="caption" role="heading"><span class="caption-text">Start here</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start with a dynamical system</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a></li>
+<p>circx integrates ordinary differential equations and regular, semi-explicit
+index-one differential-algebraic equations. It also provides structural
+reductions, sensitivities, and specialized reactor models.</p>
+<p><strong><a class="reference internal" href="getting_started.html"><span class="std std-doc">Solve your first ODE</span></a></strong> to install circx from PyPI,
+run a model in Python, and compare its trajectory endpoint with an exact solution.</p>
+<section id="work-with-a-model">
+<h2>Work with a model<a class="headerlink" href="#work-with-a-model" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="interface.html"><span class="std std-doc">Python interface</span></a> for defining equations, setting constraints, and inspecting solver results.</p></li>
+<li><p><a class="reference internal" href="agents.html"><span class="std std-doc">Command-line and agent guide</span></a> for validating a JSON model, running a simulation locally, and finding the output files.</p></li>
+<li><p><a class="reference internal" href="examples/oscillator.html"><span class="std std-doc">Mechanical oscillator</span></a> and <a class="reference internal" href="examples/gas_phase.html"><span class="std std-doc">gas-phase reactor</span></a> for worked examples with independent checks.</p></li>
 </ul>
+</section>
+<section id="understand-the-calculations">
+<h2>Understand the calculations<a class="headerlink" href="#understand-the-calculations" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="problems.html"><span class="std std-doc">Problem families</span></a> and <a class="reference internal" href="structure.html"><span class="std std-doc">structural methods</span></a> for the mathematical assumptions.</p></li>
+<li><p><a class="reference internal" href="formulation.html"><span class="std std-doc">Reactor formulation</span></a> and <a class="reference internal" href="coupling.html"><span class="std std-doc">gas and surface coupling</span></a> for how rates enter reactor balances.</p></li>
+<li><p><a class="reference internal" href="implementation.html"><span class="std std-doc">Implementation map</span></a> and <a class="reference internal" href="verification.html"><span class="std std-doc">verification</span></a> for supported numerical paths and their validation evidence.</p></li>
+</ul>
+<div class="toctree-wrapper compound">
 </div>
 <div class="toctree-wrapper compound">
-<p class="caption" role="heading"><span class="caption-text">Numerical concepts</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="problems.html">Equations, states and constraints</a></li>
-<li class="toctree-l1"><a class="reference internal" href="structure.html">Structure, reduction and derivatives</a></li>
-</ul>
 </div>
 <div class="toctree-wrapper compound">
-<p class="caption" role="heading"><span class="caption-text">Kinetics and reactor applications</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="formulation.html">General reaction–reactor formulation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="stoichiometry.html">Stoichiometry and directional reaction rates</a></li>
-<li class="toctree-l1"><a class="reference internal" href="reactors.html">Reactor balances</a></li>
-<li class="toctree-l1"><a class="reference internal" href="transport.html">Dispersion, advection, expansion, catalysis.</a></li>
-<li class="toctree-l1"><a class="reference internal" href="coupling.html">Gas–surface coupling</a></li>
-<li class="toctree-l1"><a class="reference internal" href="subspaces.html">Stoichiometric subspaces</a></li>
-<li class="toctree-l1"><a class="reference internal" href="numerics.html">Chemical reduction and preconditioning</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples/gas_phase.html">Gas-only batch and CSTR example</a></li>
-<li class="toctree-l1"><a class="reference internal" href="examples/extent-proofs.html">When does a proposed reduction preserve a reactor trajectory?</a></li>
-</ul>
 </div>
 <div class="toctree-wrapper compound">
-<p class="caption" role="heading"><span class="caption-text">Interfaces, validation and reference</span></p>
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="interface.html">Python problem interface</a></li>
-<li class="toctree-l1"><a class="reference internal" href="agents.html">Python users and coding agents</a></li>
-<li class="toctree-l1"><a class="reference internal" href="verification.html">Validation and release scope</a></li>
-<li class="toctree-l1"><a class="reference internal" href="implementation.html">Implementation map</a></li>
-<li class="toctree-l1"><a class="reference internal" href="notation.html">Notation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="documentation.html">Building and editing this documentation</a></li>
-</ul>
 </div>
+</section>
 </section>
 
 
            </div>
-          </div>
+          </div></div>
+
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="getting_started.html" class="btn btn-neutral float-right" title="Start with a dynamical system" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="getting_started.html" class="btn btn-neutral float-right" title="Solve your first ODE" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

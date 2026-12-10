@@ -9,7 +9,9 @@
   <title>Gas–surface coupling &mdash; circx solvers and applications</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=aa6fba29" />
+      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=4cb52861" />
+      <link rel="stylesheet" type="text/css" href="_static/navigation.css?v=f8aabd7f" />
+      <link rel="stylesheet" type="text/css" href="_static/decay-refinement.css?v=0e6875a1" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
@@ -19,6 +21,8 @@
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script>window.MathJax = {"tex": {"tags": "ams", "useLabelIds": true}, "options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
       <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+      <script src="_static/navigation.js?v=d9302f3e"></script>
+      <script src="_static/decay-refinement.js?v=9226d00c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -26,11 +30,15 @@
     <link rel="prev" title="Dispersion, advection, expansion, catalysis." href="transport.html" /> 
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
+   
+  <a class="circx-skip" href="#circx-content">Skip to content</a>
+
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
+  
 
           
           
@@ -45,12 +53,16 @@
     <input type="hidden" name="area" value="default" />
   </form>
 </div>
+  <span class="circx-release">Version 0.1.0</span>
+
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Start with a dynamical system</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="getting_started.html#a-usable-interface-today">A usable interface today</a></li>
-<li class="toctree-l2"><a class="reference internal" href="getting_started.html#which-interface-is-which">Which interface is which?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Solve your first ODE</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#install-circx">Install circx</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#run-the-model">Run the model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#check-the-result">Check the result</a></li>
+<li class="toctree-l2"><a class="reference internal" href="getting_started.html#use-the-solver-with-your-own-model">Use the solver with your own model</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a><ul>
@@ -215,8 +227,9 @@
     </nav>
 
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
-          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href="index.html">circx</a>
+  <a href="index.html">circx <span>0.1.0</span></a>
+  <button class="circx-menu" type="button" aria-expanded="false" hidden>Menu</button>
+
       </nav>
 
       <div class="wy-nav-content">
@@ -232,42 +245,62 @@
   <hr/>
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+  <div id="circx-content" tabindex="-1">
            <div itemprop="articleBody">
              
   <section class="tex2jax_ignore mathjax_ignore" id="gassurface-coupling">
 <span id="coupling"></span><h1>Gas–surface coupling<a class="headerlink" href="#gassurface-coupling" title="Link to this heading"></a></h1>
 <p>This chapter specializes the general balance to gas–surface chemistry. Both state vectors determine the local surface reaction rates. Gas-only chemistry omits the surface state and surface balance entirely. A mixed mechanism additionally contributes its homogeneous source to the gas balance.</p>
-<figure class="coupling-figure">
-<div class="figure-heading"><span>Figure 1</span><b>Local kinetic coupling at spatial node <i>i</i></b><span>Dynamic surface</span></div>
+<figure class="coupling-figure" aria-labelledby="coupling-heading">
+<div class="figure-heading" id="coupling-heading">Local kinetic coupling at spatial node <i>i</i></div>
+<fieldset class="coupling-controls">
+<legend>Trace a balance</legend>
+<label><input type="radio" name="coupling-trace" value="both" checked> Both</label>
+<label><input type="radio" name="coupling-trace" value="gas"> Gas</label>
+<label><input type="radio" name="coupling-trace" value="surface"> Surface</label>
+</fieldset>
 
-<div aria-label="Gas and surface dependence diagram. Scroll horizontally on narrow screens." class="figure-scroll" role="region" tabindex="0">
-<svg aria-labelledby="couplingTitle couplingDesc" class="coupling-drawing" role="img" viewbox="0 0 1100 470">
+<label class="coupling-diagram-option"><input type="checkbox" name="coupling-diagram"> Show full diagram</label>
+<div class="coupling-wide" role="region" aria-label="Kinetic coupling diagram" tabindex="0">
+<svg aria-labelledby="couplingTitle" aria-describedby="couplingDesc" class="coupling-drawing" role="img" viewbox="0 0 1100 470">
 <title id="couplingTitle">Two state vectors determine one rate vector, which enters both phase balances</title>
 <desc id="couplingDesc">Gas concentrations and surface coverages at node i both feed the local rate vector r. The gas stoichiometric rows map r into the gas balance, which also contains transport from other nodes. The surface rows map the same r into the surface balance. Integrating both balances updates the two states. Temperature and parameters also enter the rate law. Dashed lines represent state evolution, not a second chemical reaction.</desc>
 <defs><marker id="dep-arrow" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0 L10 5 L0 10 Z" fill="context-stroke"></path></marker></defs>
 <g class="dependency-lines" fill="none" marker-end="url(#dep-arrow)" stroke-width="1.6">
 <path class="gas-line" d="M239 145 C315 145 320 221 392 221"></path>
 <path class="surface-line" d="M239 329 C315 329 320 253 392 253"></path>
-<path class="gas-line" d="M665 229 C727 229 735 145 799 145"></path>
-<path class="surface-line" d="M665 245 C727 245 735 329 799 329"></path>
+<path data-balance="gas" class="gas-line" d="M665 229 C727 229 735 145 799 145"></path>
+<path data-balance="surface" class="surface-line" d="M665 245 C727 245 735 329 799 329"></path>
 <path class="parameter-line" d="M532 120 V185"></path>
-<path class="gas-line feedback-line" d="M934 94 V35 H129 V101"></path>
-<path class="surface-line feedback-line" d="M934 379 V426 H129 V374"></path>
+<path data-balance="gas" class="gas-line feedback-line" d="M934 94 V35 H129 V101"></path>
+<path data-balance="surface" class="surface-line feedback-line" d="M934 379 V426 H129 V374"></path>
 </g>
-<text class="feedback-label gas-text" text-anchor="middle" x="530" y="24">Integrate the gas balance → updated gas concentrations</text>
-<text class="feedback-label surface-text" text-anchor="middle" x="530" y="452">Integrate the surface balance → updated coverages</text>
+<text data-balance="gas" class="feedback-label gas-text" text-anchor="middle" x="530" y="24">Integrate the gas balance → updated gas concentrations</text>
+<text data-balance="surface" class="feedback-label surface-text" text-anchor="middle" x="530" y="452">Integrate the surface balance → updated coverages</text>
 <foreignobject height="100" width="190" x="47" y="105"><div class="figure-state gas-text" xmlns="http://www.w3.org/1999/xhtml"><span>Gas concentrations</span><div class="math notranslate nohighlight">\[\mathbf c_{{\mathrm g},i}(t)\]</div></div></foreignobject>
 <foreignobject height="100" width="190" x="47" y="285"><div class="figure-state surface-text" xmlns="http://www.w3.org/1999/xhtml"><span>Surface coverages</span><div class="math notranslate nohighlight">\[\mathbf c_{*,i}(t)\]</div></div></foreignobject>
 <foreignobject height="63" width="255" x="405" y="64"><div class="figure-parameters" xmlns="http://www.w3.org/1999/xhtml"><span>Temperature &amp; kinetic parameters</span><div class="math notranslate nohighlight">\[T_i,\ \mathbf p\]</div></div></foreignobject>
 <rect class="rate-outline" height="107" width="273" x="392" y="185"></rect>
 <foreignobject height="86" width="253" x="402" y="201"><div class="figure-rate" xmlns="http://www.w3.org/1999/xhtml"><span>The same directional rate vector</span><div class="math notranslate nohighlight">\[\mathbf r_i=\mathbf r(\mathbf c_{{\mathrm g},i},\mathbf c_{*,i},\mathbf p,T_i)\]</div></div></foreignobject>
-<foreignobject height="47" width="83" x="700" y="135"><div class="figure-operator gas-text" xmlns="http://www.w3.org/1999/xhtml"><div class="math notranslate nohighlight">\[\kappa\mathbf M_{\mathrm g}\]</div></div></foreignobject>
-<foreignobject height="47" width="83" x="700" y="303"><div class="figure-operator surface-text" xmlns="http://www.w3.org/1999/xhtml"><div class="math notranslate nohighlight">\[\mathbf M_*\]</div></div></foreignobject>
-<foreignobject height="122" width="283" x="805" y="94"><div class="figure-balance gas-text" xmlns="http://www.w3.org/1999/xhtml"><span>Gas balance</span><div class="math notranslate nohighlight">\[\dot{\mathbf c}_{{\mathrm g},i}=\mathcal T_i+\kappa\mathbf M_{\mathrm g}\mathbf r_i\]</div><small>Neighboring gas states enter through <i>𝒯ᵢ</i>.</small></div></foreignobject>
-<foreignobject height="122" width="283" x="805" y="280"><div class="figure-balance surface-text" xmlns="http://www.w3.org/1999/xhtml"><span>Surface balance</span><div class="math notranslate nohighlight">\[\dot{\mathbf c}_{*,i}=\mathbf M_*\mathbf r_i\]</div><small>No surface transport in this model.</small></div></foreignobject>
+<foreignobject data-balance="gas" height="47" width="83" x="700" y="135"><div class="figure-operator gas-text" xmlns="http://www.w3.org/1999/xhtml"><div class="math notranslate nohighlight">\[\kappa\mathbf M_{\mathrm g}\]</div></div></foreignobject>
+<foreignobject data-balance="surface" height="47" width="83" x="700" y="303"><div class="figure-operator surface-text" xmlns="http://www.w3.org/1999/xhtml"><div class="math notranslate nohighlight">\[\mathbf M_*\]</div></div></foreignobject>
+<foreignobject data-balance="gas" height="122" width="283" x="805" y="94"><div class="figure-balance gas-text" xmlns="http://www.w3.org/1999/xhtml"><span>Gas balance</span><div class="math notranslate nohighlight">\[\dot{\mathbf c}_{{\mathrm g},i}=\mathcal T_i+\kappa\mathbf M_{\mathrm g}\mathbf r_i\]</div><small>Neighboring gas states enter through <i>𝒯ᵢ</i>.</small></div></foreignobject>
+<foreignobject data-balance="surface" height="122" width="283" x="805" y="280"><div class="figure-balance surface-text" xmlns="http://www.w3.org/1999/xhtml"><span>Surface balance</span><div class="math notranslate nohighlight">\[\dot{\mathbf c}_{*,i}=\mathbf M_*\mathbf r_i\]</div><small>No surface transport in this model.</small></div></foreignobject>
 </svg>
 </div>
-<figcaption><b>Read from the states to the balances.</b> Both state vectors enter the same rate law. The two row blocks of <span class="math notranslate nohighlight">\(\mathbf M\)</span> send that rate vector to the two phase balances. Solid arrows show mathematical dependence. Dashed arrows show how integrating the balances changes the states used by the next rate evaluation.</figcaption>
+<div class="coupling-compact tex2jax_process">
+<dl>
+<dt>Inputs at node <i>i</i></dt>
+<dd>Gas concentrations \(\mathbf c_{\mathrm g,i}\), surface coverages \(\mathbf c_{*,i}\), kinetic parameters \(\mathbf p\) and temperature \(T_i\).</dd>
+<dt>Shared directional rates</dt>
+<dd>\(\mathbf r_i=\mathbf r(\mathbf c_{\mathrm g,i},\mathbf c_{*,i},\mathbf p,T_i)\)</dd>
+<dt data-balance="gas">Gas balance</dt>
+<dd data-balance="gas">\(\dot{\mathbf c}_{\mathrm g,i}=\mathcal T_i+\kappa\mathbf M_{\mathrm g}\mathbf r_i\)<br>Transport couples neighboring gas states. Integration updates the gas concentrations.</dd>
+<dt data-balance="surface">Surface balance</dt>
+<dd data-balance="surface">\(\dot{\mathbf c}_{*,i}=\mathbf M_*\mathbf r_i\)<br>Integration updates the local coverages. Surface transport is absent in this model.</dd>
+</dl>
+</div>
+<figcaption>Both state vectors enter the same rate law. The two row blocks of <span class="math notranslate nohighlight">\(\mathbf M\)</span> send that rate vector to the two phase balances. <span class="coupling-key">Solid arrows show mathematical dependence. Dashed arrows show how integrating the balances changes the states used by the next rate evaluation.</span></figcaption>
 </figure><section id="local-dependence">
 <h2>Local dependence<a class="headerlink" href="#local-dependence" title="Link to this heading"></a></h2>
 <p>A gas perturbation can change every reaction involving that gas. A coverage perturbation can change reaction rates and available sites. Either perturbation can therefore change <em>both</em> phase balances.</p>
@@ -310,7 +343,8 @@
 
 
            </div>
-          </div>
+          </div></div>
+
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="transport.html" class="btn btn-neutral float-left" title="Dispersion, advection, expansion, catalysis." accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="subspaces.html" class="btn btn-neutral float-right" title="Stoichiometric subspaces" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>

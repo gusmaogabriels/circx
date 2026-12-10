@@ -6,10 +6,12 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Start with a dynamical system &mdash; circx solvers and applications</title>
+  <title>Solve your first ODE &mdash; circx solvers and applications</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=aa6fba29" />
+      <link rel="stylesheet" type="text/css" href="_static/scientific.css?v=4cb52861" />
+      <link rel="stylesheet" type="text/css" href="_static/navigation.css?v=f8aabd7f" />
+      <link rel="stylesheet" type="text/css" href="_static/decay-refinement.css?v=0e6875a1" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
@@ -17,6 +19,10 @@
       <script src="_static/documentation_options.js?v=01f34227"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script>window.MathJax = {"tex": {"tags": "ams", "useLabelIds": true}, "options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+      <script src="_static/navigation.js?v=d9302f3e"></script>
+      <script src="_static/decay-refinement.js?v=9226d00c"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -24,11 +30,15 @@
     <link rel="prev" title="circx" href="index.html" /> 
 </head>
 
-<body class="wy-body-for-nav"> 
+<body class="wy-body-for-nav">
+   
+  <a class="circx-skip" href="#circx-content">Skip to content</a>
+
   <div class="wy-grid-for-nav">
     <nav data-toggle="wy-nav-shift" class="wy-nav-side">
       <div class="wy-side-scroll">
         <div class="wy-side-nav-search" >
+  
 
           
           
@@ -43,12 +53,16 @@
     <input type="hidden" name="area" value="default" />
   </form>
 </div>
+  <span class="circx-release">Version 0.1.0</span>
+
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <p class="caption" role="heading"><span class="caption-text">Start here</span></p>
 <ul class="current">
-<li class="toctree-l1 current"><a class="current reference internal" href="#">Start with a dynamical system</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#a-usable-interface-today">A usable interface today</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#which-interface-is-which">Which interface is which?</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Solve your first ODE</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#install-circx">Install circx</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#run-the-model">Run the model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#check-the-result">Check the result</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#use-the-solver-with-your-own-model">Use the solver with your own model</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="examples/oscillator.html">A damped oscillator without chemistry</a><ul>
@@ -213,8 +227,9 @@
     </nav>
 
     <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
-          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
-          <a href="index.html">circx</a>
+  <a href="index.html">circx <span>0.1.0</span></a>
+  <button class="circx-menu" type="button" aria-expanded="false" hidden>Menu</button>
+
       </nav>
 
       <div class="wy-nav-content">
@@ -222,7 +237,7 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
-      <li class="breadcrumb-item active">Start with a dynamical system</li>
+      <li class="breadcrumb-item active">Solve your first ODE</li>
       <li class="wy-breadcrumbs-aside">
             <a href="_sources/getting_started.md.txt" rel="nofollow"> View page source</a>
       </li>
@@ -230,78 +245,121 @@
   <hr/>
 </div>
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+  <div id="circx-content" tabindex="-1">
            <div itemprop="articleBody">
              
-  <section class="tex2jax_ignore mathjax_ignore" id="start-with-a-dynamical-system">
-<h1>Start with a dynamical system<a class="headerlink" href="#start-with-a-dynamical-system" title="Link to this heading"></a></h1>
-<p>circx stands for <strong>Coupled Integration, Reduction, and Constraints in JAX</strong>.
-The general numerical layer works with states, equations, parameters and
-admissibility conditions. A chemical mechanism is one way to build those
-equations. Species, reaction rates and surface coverages are not requirements
-of the general callback interface.</p>
-<section id="a-usable-interface-today">
-<h2>A usable interface today<a class="headerlink" href="#a-usable-interface-today" title="Link to this heading"></a></h2>
-<p>The opt-in <code class="docutils literal notranslate"><span class="pre">finite_rate_integrate</span></code> function accepts an ordinary differential
-equation through two callbacks:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">circx.core.integration.finite_rate</span><span class="w"> </span><span class="kn">import</span> <span class="n">finite_rate_integrate</span>
-
-<span class="n">result</span> <span class="o">=</span> <span class="n">finite_rate_integrate</span><span class="p">(</span>
-    <span class="n">rhs</span><span class="p">,</span> <span class="n">admissible</span><span class="p">,</span> <span class="n">times</span><span class="p">,</span> <span class="n">initial_state</span><span class="p">,</span> <span class="n">parameters</span><span class="p">,</span>
-    <span class="n">newton_iters</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span> <span class="n">root_atol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span> <span class="n">root_rtol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">,</span>
-<span class="p">)</span>
+  <section class="tex2jax_ignore mathjax_ignore" id="solve-your-first-ode">
+<h1>Solve your first ODE<a class="headerlink" href="#solve-your-first-ode" title="Link to this heading"></a></h1>
+<p>Start with a quantity that decays at a rate proportional to its current value.
+With <span class="math notranslate nohighlight">\(y(0)=1\)</span> and <span class="math notranslate nohighlight">\(dy/dt=-y\)</span>, the exact solution is <span class="math notranslate nohighlight">\(y(t)=e^{-t}\)</span>. That gives
+you a number to check after your first solve.</p>
+<section id="install-circx">
+<h2>Install circx<a class="headerlink" href="#install-circx" title="Link to this heading"></a></h2>
+<p>In a Python 3.11 or newer environment, install the release used in this manual.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">circx</span><span class="o">==</span><span class="m">0</span>.1.0
+circx<span class="w"> </span>--version
 </pre></div>
 </div>
+<p>The version command prints <code class="docutils literal notranslate"><span class="pre">0.1.0</span></code>.</p>
+</section>
+<section id="run-the-model">
+<h2>Run the model<a class="headerlink" href="#run-the-model" title="Link to this heading"></a></h2>
+<p>Save the following as <code class="docutils literal notranslate"><span class="pre">decay.py</span></code> and run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">decay.py</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">jax</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">jax.numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jnp</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">circx</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">crx</span>
+
+<span class="n">jax</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="s2">"jax_enable_x64"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">decay</span><span class="p">(</span><span class="n">time</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">rate</span><span class="p">):</span>
+    <span class="k">return</span> <span class="o">-</span><span class="n">rate</span> <span class="o">*</span> <span class="n">state</span>
+
+
+<span class="n">problem</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">ODEProblem</span><span class="p">(</span><span class="n">rhs</span><span class="o">=</span><span class="n">decay</span><span class="p">,</span> <span class="n">initial</span><span class="o">=</span><span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">]))</span>
+<span class="n">times</span> <span class="o">=</span> <span class="n">jnp</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">crx</span><span class="o">.</span><span class="n">simulate</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">jnp</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="mf">1.0</span><span class="p">),</span> <span class="n">grid</span><span class="o">=</span><span class="n">times</span><span class="p">)</span>
+
+<span class="k">assert</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"y(1) = </span><span class="si">{</span><span class="nb">float</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">states</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">])</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The script prints the endpoint.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>y(1) = 0.385543
+</pre></div>
+</div>
+</section>
+<section id="check-the-result">
+<h2>Check the result<a class="headerlink" href="#check-the-result" title="Link to this heading"></a></h2>
+<p>The 11 grid points give 10 backward-Euler steps of size <span class="math notranslate nohighlight">\(h=0.1\)</span>.
+Each step divides the previous value by <span class="math notranslate nohighlight">\(1+h\)</span>, giving
+<span class="math notranslate nohighlight">\(y_{10}=(1.1)^{-10}\)</span>. The exact endpoint is <span class="math notranslate nohighlight">\(e^{-1}\approx 0.367879\)</span>.</p>
+<p>Change the number of grid points from <code class="docutils literal notranslate"><span class="pre">11</span></code> to <code class="docutils literal notranslate"><span class="pre">21</span></code> and rerun the script.
+The endpoint moves to <code class="docutils literal notranslate"><span class="pre">0.376889</span></code>. Refining the grid reduces the
+time-discretization error. The root tolerances control how closely the solver
+satisfies each implicit step.</p>
+<figure id="decay-refinement" class="decay-explorer" hidden>
+  <figcaption><strong>Time-step refinement</strong><br>
+    The browser evaluates the backward-Euler recurrence above. Run the Python example to compute the trajectory with JAX.
+    Time and state are dimensionless.
+  </figcaption>
+  <label for="decay-steps">Number of steps</label>
+  <select id="decay-steps">
+    <option>1</option><option>2</option><option>5</option>
+    <option selected>10</option><option>20</option><option>40</option>
+  </select>
+  <div class="decay-legend">
+    <span><i class="decay-key-exact" aria-hidden="true"></i>Exact solution</span>
+    <span><i class="decay-key-nodes" aria-hidden="true"></i>Backward-Euler nodes</span>
+  </div>
+  <svg class="decay-plot" role="img" aria-labelledby="decay-plot-title decay-plot-description">
+    <title id="decay-plot-title">First-order decay from time zero to one</title>
+    <desc id="decay-plot-description">Both series start at one. The discrete solution decays more slowly and approaches the exact curve as the step size decreases.</desc>
+    <g class="decay-series"></g>
+  </svg>
+  <output for="decay-steps" aria-live="polite" aria-atomic="true" class="decay-result"></output>
+</figure></section>
+<section id="use-the-solver-with-your-own-model">
+<span id="which-interface-is-which"></span><span id="a-usable-interface-today"></span><h2>Use the solver with your own model<a class="headerlink" href="#use-the-solver-with-your-own-model" title="Link to this heading"></a></h2>
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Input</p></th>
-<th class="head"><p>Contract</p></th>
+<tr class="row-odd"><th class="head"><p>Part of the call</p></th>
+<th class="head"><p>What to supply or check</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rhs(t,</span> <span class="pre">state,</span> <span class="pre">parameters)</span></code></p></td>
-<td><p>Pure JAX function returning the same flat floating-vector shape and dtype as <code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rhs(time,</span> <span class="pre">state,</span> <span class="pre">parameters)</span></code></p></td>
+<td><p>A pure JAX function returning the state’s shape and floating dtype.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">admissible(t,</span> <span class="pre">state,</span> <span class="pre">parameters)</span></code></p></td>
-<td><p>One Boolean. Declare the model’s valid domain. Negative states are allowed when meaningful.</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">times</span></code></p></td>
-<td><p>A strictly increasing time grid. Every adjacent pair is a backward-Euler step.</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">initial_state</span></code></p></td>
-<td><p>Nonempty flat real floating vector at the first grid time</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">initial</span></code></p></td>
+<td><p>A nonempty, flat vector of real floating-point values.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">parameters</span></code></p></td>
-<td><p>Real array PyTree, including nested dictionaries and tuples</p></td>
+<td><p>A JAX array or a PyTree of real arrays, such as a dictionary of rate constants.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">grid</span></code></p></td>
+<td><p>Strictly increasing times. Each adjacent pair defines one backward-Euler step.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">admissible</span></code></p></td>
+<td><p>An optional callback on <code class="docutils literal notranslate"><span class="pre">ODEProblem</span></code> that returns a single Boolean for the model’s domain. Signed states are allowed by default.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>Check <code class="docutils literal notranslate"><span class="pre">success</span></code> before using or differentiating the trajectory. On failure, <code class="docutils literal notranslate"><span class="pre">step_success</span></code> identifies accepted samples. The failed endpoint and subsequent rows of <code class="docutils literal notranslate"><span class="pre">states</span></code> contain NaNs.</p></td>
 </tr>
 </tbody>
 </table>
-<p>This method is first-order backward Euler. Its root tolerances control the
-implicit equations, not the error of the time trajectory. Refine the grid to
-assess time discretization. For the validated float64 examples, enable
-<code class="docutils literal notranslate"><span class="pre">jax_enable_x64</span></code> before constructing arrays.</p>
-<p>Check <code class="docutils literal notranslate"><span class="pre">result.success</span></code> and <code class="docutils literal notranslate"><span class="pre">result.step_success</span></code> before using <code class="docutils literal notranslate"><span class="pre">result.states</span></code>.
-The result preserves an accepted prefix and marks a failed endpoint and its
-unattempted suffix with NaNs. Differentiation of a failed solve is not valid.</p>
-<p>Start with the <a class="reference internal" href="examples/oscillator.html"><span class="std std-doc">mechanical oscillator</span></a>, which has no
-chemistry, or the <a class="reference internal" href="examples/gas_phase.html"><span class="std std-doc">gas-only reactor</span></a>. Both use this same
-callback integration path.</p>
-</section>
-<section id="which-interface-is-which">
-<h2>Which interface is which?<a class="headerlink" href="#which-interface-is-which" title="Link to this heading"></a></h2>
-<p>The existing top-level <code class="docutils literal notranslate"><span class="pre">circx.solve</span></code> is a specialized surface-PSSH PFR entry
-point. It is not the general callback function above. Some general numerical
-primitives and benchmark drivers live elsewhere in the package or repository.
-The <a class="reference internal" href="implementation.html"><span class="std std-doc">implementation map</span></a> gives their scope.</p>
-<p>The <a class="reference internal" href="interface.html"><span class="std std-doc">public Python interface</span></a> accepts <code class="docutils literal notranslate"><span class="pre">ODEProblem</span></code> and
-<code class="docutils literal notranslate"><span class="pre">DAEProblem</span></code> through <code class="docutils literal notranslate"><span class="pre">simulate</span></code>. The latter solves regular semi-explicit
-index-one systems with consistent initial conditions. Both use fixed-grid
-<code class="docutils literal notranslate"><span class="pre">BackwardEuler</span></code>.</p>
+<p>The <a class="reference internal" href="examples/oscillator.html"><span class="std std-doc">oscillator</span></a> and <a class="reference internal" href="examples/gas_phase.html"><span class="std std-doc">gas-phase reactor</span></a>
+examples show the underlying <code class="docutils literal notranslate"><span class="pre">finite_rate_integrate</span></code> callback interface. For a
+model with algebraic constraints, see the <a class="reference internal" href="interface.html"><span class="std std-doc">Python interface</span></a> for
+<code class="docutils literal notranslate"><span class="pre">DAEProblem</span></code> and consistent initial states. The specialized <code class="docutils literal notranslate"><span class="pre">circx.solve</span></code> entry
+point handles plug-flow reactors with pseudo-steady-state surface species.</p>
 </section>
 </section>
 
 
            </div>
-          </div>
+          </div></div>
+
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="index.html" class="btn btn-neutral float-left" title="circx" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="examples/oscillator.html" class="btn btn-neutral float-right" title="A damped oscillator without chemistry" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
