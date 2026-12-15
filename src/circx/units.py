@@ -82,8 +82,13 @@ def _json_number(value):
     return int(value) if value.q == 1 else str(value)
 
 
-def pi_basis(names, dimensions, groups=None):
-    """Compute a rational kernel basis, or verify a supplied basis of monomials."""
+def pi_basis(names, dimensions, groups=None, *, repeating=None):
+    """Compute or verify dimensionless monomials using exact rational arithmetic.
+
+    With independent repeating quantities spanning the dimension matrix,
+    return each remaining quantity to power one times a product of the
+    references. This fixes a convention without ranking the resulting bases.
+    """
     names = list(names)
     if not names or len(names) != len(set(names)):
         raise ValueError("supply distinct quantity names")
@@ -93,7 +98,21 @@ def pi_basis(names, dimensions, groups=None):
     matrix = Matrix.hstack(*columns)
     rank = matrix.rank()
     nullity = len(names) - rank
-    if groups is None:
+    if repeating is not None:
+        if groups is not None:
+            raise ValueError("choose repeating quantities or supply groups for verification")
+        refs = list(repeating)
+        if len(refs) != rank or len(set(refs)) != rank or not set(refs) <= set(names):
+            raise ValueError("supply one distinct declared reference per independent dimension")
+        order = [names.index(name) for name in refs]
+        if matrix[:, order].rank() != rank:
+            raise ValueError("repeating quantities must be dimensionally independent")
+        order.extend(i for i, name in enumerate(names) if name not in refs)
+        # The leading independent columns are the pivots. Undo the permutation
+        # so the output matrix and monomials keep the caller's input order.
+        inverse = [order.index(i) for i in range(len(names))]
+        vectors = [v[inverse, :] for v in matrix[:, order].nullspace()]
+    elif groups is None:
         vectors = matrix.nullspace()
     else:
         vectors = []

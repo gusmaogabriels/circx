@@ -32,6 +32,7 @@ examples/oscillator
 
 problems
 structure
+scaling
 ```
 
 ```{toctree}
