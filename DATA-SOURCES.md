@@ -13,6 +13,14 @@ the origins of the numerical data used for comparison.
   reference files under `examples/validation` also contain synthetic results.
   [Weber et al.](https://doi.org/10.21203/rs.3.rs-9171848/v1)
 
+## Synthetic TCAT axial example
+
+The [axial example](examples/tcat/README.md) uses the unchanged
+[five-step CO oxidation specification](https://github.com/TransientCatalysis/tcat-data-standard/blob/9e47721d8fa3768ee878f10e1968e3ef19cc083f/examples/model-spec-co-ox-axial-tst.json)
+by A. J. Medford and the TransientCatalysis collaboration under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The example generates its own tracer and observations.
+
 ## Cu(111) thermochemistry
 
 The Cu(111) Shomate dataset contains eight coefficients for each of 20 surface

@@ -1,54 +1,100 @@
-# Start with a dynamical system
+# Solve your first ODE
 
-circx stands for **Coupled Integration, Reduction, and Constraints in JAX**.
-The general numerical layer works with states, equations, parameters and
-admissibility conditions. A chemical mechanism is one way to build those
-equations. Species, reaction rates and surface coverages are not requirements
-of the general callback interface.
+Start with a quantity that decays at a rate proportional to its current value.
+With $y(0)=1$ and $dy/dt=-y$, the exact solution is $y(t)=e^{-t}$. That gives
+you a number to check after your first solve.
 
-## A usable interface today
+## Install circx
 
-The opt-in `finite_rate_integrate` function accepts an ordinary differential
-equation through two callbacks:
+In a Python 3.11 or newer environment, install the release used in this manual.
 
-```python
-from circx.core.integration.finite_rate import finite_rate_integrate
-
-result = finite_rate_integrate(
-    rhs, admissible, times, initial_state, parameters,
-    newton_iters=12, root_atol=1e-10, root_rtol=1e-8,
-)
+```sh
+python -m pip install circx==0.1.0
+circx --version
 ```
 
-| Input | Contract |
+The version command prints `0.1.0`.
+
+## Run the model
+
+Save the following as `decay.py` and run `python decay.py`.
+
+```python
+import jax
+import jax.numpy as jnp
+import circx as crx
+
+jax.config.update("jax_enable_x64", True)
+
+
+def decay(time, state, rate):
+    return -rate * state
+
+
+problem = crx.ODEProblem(rhs=decay, initial=jnp.array([1.0]))
+times = jnp.linspace(0.0, 1.0, 11)
+result = crx.simulate(problem, jnp.array(1.0), grid=times)
+
+assert result.success
+print(f"y(1) = {float(result.states[-1, 0]):.6f}")
+```
+
+The script prints the endpoint.
+
+```text
+y(1) = 0.385543
+```
+
+## Check the result
+
+The 11 grid points give 10 backward-Euler steps of size $h=0.1$.
+Each step divides the previous value by $1+h$, giving
+$y_{10}=(1.1)^{-10}$. The exact endpoint is $e^{-1}\approx 0.367879$.
+
+Change the number of grid points from `11` to `21` and rerun the script.
+The endpoint moves to `0.376889`. Refining the grid reduces the
+time-discretization error. The root tolerances control how closely the solver
+satisfies each implicit step.
+
+```{raw} html
+<figure id="decay-refinement" class="decay-explorer" hidden>
+  <figcaption><strong>Time-step refinement</strong><br>
+    The browser evaluates the backward-Euler recurrence above. Run the Python example to compute the trajectory with JAX.
+    Time and state are dimensionless.
+  </figcaption>
+  <label for="decay-steps">Number of steps</label>
+  <select id="decay-steps">
+    <option>1</option><option>2</option><option>5</option>
+    <option selected>10</option><option>20</option><option>40</option>
+  </select>
+  <div class="decay-legend">
+    <span><i class="decay-key-exact" aria-hidden="true"></i>Exact solution</span>
+    <span><i class="decay-key-nodes" aria-hidden="true"></i>Backward-Euler nodes</span>
+  </div>
+  <svg class="decay-plot" role="img" aria-labelledby="decay-plot-title decay-plot-description">
+    <title id="decay-plot-title">First-order decay from time zero to one</title>
+    <desc id="decay-plot-description">Both series start at one. The discrete solution decays more slowly and approaches the exact curve as the step size decreases.</desc>
+    <g class="decay-series"></g>
+  </svg>
+  <output for="decay-steps" aria-live="polite" aria-atomic="true" class="decay-result"></output>
+</figure>
+```
+
+(a-usable-interface-today)=
+(which-interface-is-which)=
+## Use the solver with your own model
+
+| Part of the call | What to supply or check |
 |---|---|
-| `rhs(t, state, parameters)` | Pure JAX function returning the same flat floating-vector shape and dtype as `state` |
-| `admissible(t, state, parameters)` | One Boolean. Declare the model's valid domain. Negative states are allowed when meaningful. |
-| `times` | A strictly increasing time grid. Every adjacent pair is a backward-Euler step. |
-| `initial_state` | Nonempty flat real floating vector at the first grid time |
-| `parameters` | Real array PyTree, including nested dictionaries and tuples |
+| `rhs(time, state, parameters)` | A pure JAX function returning the state's shape and floating dtype. |
+| `initial` | A nonempty, flat vector of real floating-point values. |
+| `parameters` | A JAX array or a PyTree of real arrays, such as a dictionary of rate constants. |
+| `grid` | Strictly increasing times. Each adjacent pair defines one backward-Euler step. |
+| `admissible` | An optional callback on `ODEProblem` that returns a single Boolean for the model's domain. Signed states are allowed by default. |
+| `result` | Check `success` before using or differentiating the trajectory. On failure, `step_success` identifies accepted samples. The failed endpoint and subsequent rows of `states` contain NaNs. |
 
-This method is first-order backward Euler. Its root tolerances control the
-implicit equations, not the error of the time trajectory. Refine the grid to
-assess time discretization. For the validated float64 examples, enable
-`jax_enable_x64` before constructing arrays.
-
-Check `result.success` and `result.step_success` before using `result.states`.
-The result preserves an accepted prefix and marks a failed endpoint and its
-unattempted suffix with NaNs. Differentiation of a failed solve is not valid.
-
-Start with the [mechanical oscillator](examples/oscillator.md), which has no
-chemistry, or the [gas-only reactor](examples/gas_phase.md). Both use this same
-callback integration path.
-
-## Which interface is which?
-
-The existing top-level `circx.solve` is a specialized surface-PSSH PFR entry
-point. It is not the general callback function above. Some general numerical
-primitives and benchmark drivers live elsewhere in the package or repository.
-The [implementation map](implementation.md) gives their scope.
-
-The [public Python interface](interface.md) accepts `ODEProblem` and
-`DAEProblem` through `simulate`. The latter solves regular semi-explicit
-index-one systems with consistent initial conditions. Both use fixed-grid
-`BackwardEuler`.
+The [oscillator](examples/oscillator.md) and [gas-phase reactor](examples/gas_phase.md)
+examples show the underlying `finite_rate_integrate` callback interface. For a
+model with algebraic constraints, see the [Python interface](interface.md) for
+`DAEProblem` and consistent initial states. The specialized `circx.solve` entry
+point handles plug-flow reactors with pseudo-steady-state surface species.

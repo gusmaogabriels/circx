@@ -8,6 +8,18 @@ from importlib import import_module
 from ._version import __version__
 
 _EXPORTS = {
+    "exposure_weights": (".measurements", "exposure_weights"),
+    "measurement_change": (".measurements", "measurement_change"),
+    "refine_measurements": (".measurements", "refine_measurements"),
+    "resolve_experiment": (".resolution", "resolve_experiment"),
+    "with_integrals": (".adaptive", "with_integrals"),
+    "simulate_adaptive": (".adaptive", "simulate_adaptive"),
+    "mass_matrix_problem": (".adaptive", "mass_matrix_problem"),
+    "nondimensionalize": (".adaptive", "nondimensionalize"),
+    "refine_mesh": (".core.integration.refinement", "refine_mesh"),
+    "adaptive_transport": (".core.integration.adaptive_transport", "adaptive_transport"),
+    "replay_transport": (".core.integration.adaptive_transport", "replay_transport"),
+    "select_partition": (".mkm.selection", "select_partition"),
     "DAEProblem": ("._api", "DAEProblem"),
     "make_lumped_source": (".mkm.extent_reduction", "make_lumped_source"),
     "replay_rate_lumping": (".mkm.extent_reduction", "replay_rate_lumping"),

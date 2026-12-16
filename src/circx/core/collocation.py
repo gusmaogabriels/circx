@@ -1,133 +1,76 @@
 """Gauss–Legendre–Lobatto nodes, quadrature weights and differentiation matrices."""
-import numpy as np
+
+from functools import partial
+
+import jax
 import jax.numpy as jnp
 
+
 def _legendre_poly_and_deriv(N, x):
-    """Evaluate Legendre polynomial P_N(x) and its derivative P'_N(x).
-
-    Uses the three-term recurrence.  Operates on numpy scalars/arrays.
-    """
+    """Evaluate P_N and P'_N together, including the endpoints."""
+    x = jnp.asarray(x, dtype=jnp.result_type(x, 0.0))
     if N == 0:
-        return np.ones_like(x), np.zeros_like(x)
-    if N == 1:
-        return x.copy(), np.ones_like(x)
+        return jnp.ones_like(x), jnp.zeros_like(x)
 
-    P_prev = np.ones_like(x)   # P_0
-    P_curr = x.copy()          # P_1
+    # Differentiate the recurrence directly to avoid 0/0 at both endpoints.
+    def recur(k, state):
+        prev, curr, dprev, dcurr = state
+        a = (2 * k + 1) * x
+        p = (a * curr - k * prev) / (k + 1)
+        dp = ((2 * k + 1) * curr + a * dcurr - k * dprev) / (k + 1)
+        return curr, p, dcurr, dp
 
-    for k in range(1, N):
-        P_next = ((2 * k + 1) * x * P_curr - k * P_prev) / (k + 1)
-        P_prev = P_curr
-        P_curr = P_next
+    start = (jnp.ones_like(x), x, jnp.zeros_like(x), jnp.ones_like(x))
+    _, p, _, dp = jax.lax.fori_loop(1, N, recur, start)
+    return p, dp
 
-    # P'_N(x) = N * (x * P_N - P_{N-1}) / (x^2 - 1)  [Bonnet relation]
-    # At x = +/-1 use L'Hopital: P'_N(+/-1) = (+/-1)^{N-1} * N*(N+1)/2
-    dP = np.where(
-        np.abs(x * x - 1.0) < 1e-30,
-        np.where(x > 0,
-                 N * (N + 1) / 2.0,
-                 ((-1.0) ** (N - 1)) * N * (N + 1) / 2.0),
-        N * (x * P_curr - P_prev) / (x * x - 1.0)
-    )
-    return P_curr, dP
 
+@partial(jax.jit, static_argnames=("N",))
 def _gll_nodes_weights(N):
-    """Compute N+1 Gauss-Legendre-Lobatto nodes and weights on [-1, 1].
-
-    The GLL nodes are the zeros of (1 - x^2) * P'_N(x):
-        node_0 = -1,  node_N = +1,  interior = zeros of P'_N(x).
-
-    Interior nodes found by Newton iteration on P'_N(x) starting from the
-    Chebyshev-Lobatto points (excellent initial guesses).
-
-    Weights:  w_j = 2 / (N * (N+1) * [P_N(x_j)]^2).
-    """
+    """Compute the N+1 Lobatto nodes and weights on [-1,1]."""
+    if N < 0:
+        raise ValueError("degree must be nonnegative")
     if N == 0:
-        return np.array([0.0]), np.array([2.0])
+        return jnp.array([0.0]), jnp.array([2.0])
     if N == 1:
-        return np.array([-1.0, 1.0]), np.array([1.0, 1.0])
+        return jnp.array([-1.0, 1.0]), jnp.ones(2)
+    x0 = -jnp.cos(jnp.pi * jnp.arange(1, N) / N)
 
-    nodes = np.zeros(N + 1)
-    nodes[0] = -1.0
-    nodes[N] = 1.0
+    def refine(state):
+        count, x, _ = state
+        p, dp = _legendre_poly_and_deriv(N, x)
+        ddp = (2 * x * dp - N * (N + 1) * p) / (1 - x * x)
+        step = dp / ddp
+        return count + 1, x - step, jnp.max(jnp.abs(step))
 
-    # Initial guesses: Chebyshev-Lobatto points for the interior nodes
-    for j in range(1, N):
-        nodes[j] = -np.cos(np.pi * j / N)
+    def needed(state):
+        count, _, delta = state
+        return (count < 30) & (delta > jnp.finfo(x0.dtype).eps)
 
-    # Newton iteration to refine interior nodes (zeros of P'_N)
-    for _ in range(30):
-        P_N, dP_N = _legendre_poly_and_deriv(N, nodes[1:N])
-        # We need zeros of P'_N.  Second derivative from Legendre ODE:
-        #   (1-x^2) P''_N - 2x P'_N + N(N+1) P_N = 0
-        #   => P''_N = (2x P'_N - N(N+1) P_N) / (1 - x^2)
-        x = nodes[1:N]
-        d2P_N = (2.0 * x * dP_N - N * (N + 1) * P_N) / (1.0 - x * x)
-        delta = -dP_N / d2P_N
-        nodes[1:N] += delta
-        if np.max(np.abs(delta)) < 1e-16:
-            break
+    _, x, _ = jax.lax.while_loop(needed, refine, (0, x0, jnp.inf))
+    nodes = jnp.concatenate((jnp.array([-1.0]), jnp.sort(x), jnp.array([1.0])))
+    p, _ = _legendre_poly_and_deriv(N, nodes)
+    return nodes, 2.0 / (N * (N + 1) * p**2)
 
-    nodes = np.sort(nodes)
 
-    # Weights
-    P_N_vals, _ = _legendre_poly_and_deriv(N, nodes)
-    weights = 2.0 / (N * (N + 1) * P_N_vals ** 2)
-
-    return nodes, weights
-
+@jax.jit
 def _gll_diff_matrix(nodes):
-    """Barycentric Lagrange differentiation matrix for the GLL nodes.
+    """Barycentric differentiation matrix with row sums zero."""
+    nodes = jnp.asarray(nodes)
+    eye = jnp.eye(nodes.size, dtype=bool)
+    difference = jnp.where(eye, 1.0, nodes[:, None] - nodes[None, :])
+    products = jnp.prod(difference, axis=1)
+    off = jnp.where(eye, 0.0, (products[:, None] / products[None, :]) / difference)
+    return off - jnp.diag(jnp.sum(off, axis=1))
 
-    D[i,j] = L'_j(x_i)  where L_j is the j-th Lagrange interpolant.
 
-    Computed via the barycentric weight formula for numerical stability.
-    Diagonal entries set by the negative-row-sum property (exact for constants).
-    """
-    n = len(nodes)
-    D = np.zeros((n, n))
-
-    # Barycentric weights: lambda_j = 1 / prod_{k != j}(x_j - x_k)
-    bw = np.ones(n)
-    for j in range(n):
-        for k in range(n):
-            if k != j:
-                bw[j] *= (nodes[j] - nodes[k])
-        bw[j] = 1.0 / bw[j]
-
-    # Off-diagonal: D[i,j] = (lambda_j / lambda_i) / (x_i - x_j)
-    for i in range(n):
-        for j in range(n):
-            if i != j:
-                D[i, j] = (bw[j] / bw[i]) / (nodes[i] - nodes[j])
-        # Diagonal: row sums to zero (L_j' are a partition of unity derivative)
-        D[i, i] = -np.sum(D[i, :])
-
-    return D
-
+@partial(jax.jit, static_argnames=("N",))
 def gll_setup(N, t0, t1):
-    """Precompute GLL collocation infrastructure on [t0, t1].
+    """Map a static polynomial degree to nodes, weights and D on [t0,t1].
 
-    Args:
-        N: polynomial degree (N+1 nodes, including both endpoints).
-        t0: left endpoint (typically 0).
-        t1: right endpoint (typically t_final / W_final).
-
-    Returns:
-        nodes: (N+1,) jax array, physical-domain GLL nodes.
-        weights: (N+1,) jax array, quadrature weights on [t0, t1].
-        D: (N+1, N+1) jax array, differentiation matrix in physical domain.
+    Both endpoints stay dynamic so the same compiled rule supports different
+    intervals, batching and derivatives. Use x64 for high-degree rules.
     """
-    nodes_ref, weights_ref = _gll_nodes_weights(N)
-    D_ref = _gll_diff_matrix(nodes_ref)
-
-    # Affine map [-1,1] -> [t0,t1]:  W = t0 + (t1-t0)*(xi+1)/2
-    L = t1 - t0
-    nodes_phys = t0 + L * (nodes_ref + 1.0) / 2.0
-    weights_phys = weights_ref * L / 2.0
-    D_phys = D_ref * (2.0 / L)
-
-    # Return as JAX arrays — caller must ensure jax_enable_x64 is set
-    return (jnp.asarray(nodes_phys),
-            jnp.asarray(weights_phys),
-            jnp.asarray(D_phys))
+    nodes, weights = _gll_nodes_weights(N)
+    scale = (t1 - t0) / 2
+    return t0 + scale * (nodes + 1), weights * scale, _gll_diff_matrix(nodes) / scale

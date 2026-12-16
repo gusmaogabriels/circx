@@ -46,8 +46,9 @@ def solver_name(chemistry, velocity):
     return f"circx-declared-v1-{chemistry}-{velocity}-{SOURCE_SHA256}"
 
 
-def _compile(chemistry, velocity, mech, bed, grid, operators, **kwargs):
-    # Older TCAT versions omit velocity for names outside a built-in shortlist.
+def _compile(chemistry, velocity, /, mech, bed, grid, operators, **kwargs):
+    # Registry values are positional-only so an explicit upstream velocity
+    # reaches the consistency check below. Older versions omit the keyword.
     # A reference to prepare imported before registration cannot bypass this check.
     if _ACTIVE.get() != (chemistry, velocity):
         raise ValueError(
@@ -75,7 +76,7 @@ def register():
     """Enable CIRCX for this process. Call before starting a TCAT fit.
 
     TCAT dispatches its CLI and Python fits through the module's prepare function.
-    Its pinned registry accepts compilers but omits velocity for external names.
+    Some older registries omit velocity for external compilers.
     The wrapper checks the *actual* reactor on each call, including overrides.
     Active calls carry independent context. Existing TCAT solver behavior is
     delegated unchanged. This does not modify the installed TCAT package.

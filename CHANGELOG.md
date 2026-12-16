@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add a JAX transport kernel with a conservative limiter and an opt-in axial example.
+- Compile Lobatto collocation and the structured linear solver layout with JAX.
+- Add fixed buffers for repeated CSP solves. The CSP convenience wrapper now times a single call. Use `benchmark=True` for its previous warm timing protocol.
+
 ## 0.1.0
 
 Initial circx release.

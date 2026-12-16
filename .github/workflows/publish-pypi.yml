@@ -47,15 +47,18 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
           HASHES: ${{ steps.verify.outputs.hashes }}
         run: |
-          for attempt in {1..12}; do
+          endpoint="https://pypi.org/pypi/circx/${RELEASE_TAG#v}/json"
+          for attempt in {1..20}; do
             echo "Checking PyPI file hashes (attempt $attempt)"
-            if curl -fsS --max-time 15 "https://pypi.org/pypi/circx/${RELEASE_TAG#v}/json" |
+            # Use a fresh cache key while the newly uploaded files reach the index.
+            if curl -fsS --max-time 15 "${endpoint}?verify=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${attempt}" |
                jq -e --argjson expected "$HASHES" --arg version "${RELEASE_TAG#v}" '
                  .info.name == "circx" and .info.version == $version and
                  (.urls | length) == 2 and all(.urls[]; .yanked == false) and
                  (INDEX(.urls[]; .filename) | map_values(.digests.sha256)) == $expected'; then
               exit 0
             fi
-            sleep 5
+            if (( attempt < 20 )); then sleep 15; fi
           done
+          echo "::error::PyPI did not confirm both expected hashes for $RELEASE_TAG. Check the index before retrying."
           exit 1

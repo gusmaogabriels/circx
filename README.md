@@ -7,10 +7,12 @@ circx integrates stiff ordinary differential equations (ODEs) and regular
 index-one differential-algebraic equations (DAEs) in JAX. It also provides
 a constrained plug-flow reactor solver and explicit reactor models.
 
+Read the [circx manual](https://gusmaogabriels.github.io/circx/docs/0.1.0/) or [solve your first ODE](https://gusmaogabriels.github.io/circx/docs/0.1.0/getting_started.html).
+
 Install the released CLI in a Python 3.11 or newer environment.
 
 ```sh
-python -m pip install https://github.com/gusmaogabriels/circx/releases/download/v0.1.0/circx-0.1.0-py3-none-any.whl
+python -m pip install circx==0.1.0
 circx --help
 circx capabilities
 ```
@@ -49,7 +51,7 @@ point is retained. A chemical mechanism is not required by `ODEProblem`.
 | Directory | Contents |
 |---|---|
 | [src/circx/](src/circx/) | Installable Python package. [core/](src/circx/core/) contains numerical integration and solvers. [mkm/](src/circx/mkm/) contains microkinetic models, reactors and inverse methods. |
-| [examples/](examples/) | Runnable models, JSON inputs and [versioned paper references](examples/validation/README.md). |
+| [examples/](examples/) | Runnable models, a [synthetic TCAT axial fit](examples/tcat/README.md), JSON inputs and [versioned paper references](examples/validation/README.md). |
 | [benchmarks/](benchmarks/) | [Solver comparisons](benchmarks/release/README.md), the [Harrick replay](benchmarks/harrick_isotope_switch/README.md), reference results and [Lean proofs](benchmarks/verification/extent_reduction/). |
 | [tests/](tests/) | Automated checks for the Python interfaces, numerical methods and scientific regressions. |
 | [docs/source/](docs/source/index.md) | User manual, mathematical formulation and worked examples. |
@@ -72,4 +74,11 @@ shows how to calculate a heat capacity from tabulated coefficients.
 The [data notice](DATA-SOURCES.md) identifies the datasets and their sources.
 
 For publications using circx, cite the version used in the calculation.
-The [software citation](CITATION.cff) gives the author, title and version DOI.
+The [software citation](CITATION.cff) gives the authors, title and version DOI.
+
+### Adaptive calculations
+
+The [adaptive solver guide](docs/source/adaptive.md) covers reaction extents,
+time and mesh refinement, scaling, conservative transport and chemical
+partition selection. Run `python examples/adaptive.py` for an analytic
+extent and sensitivity check.

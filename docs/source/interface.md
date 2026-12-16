@@ -193,6 +193,31 @@ For one elementary desorption equilibrium in mole-fraction units,
 `node_factory` that reconstructs the trace adsorbate from its equilibrium
 constant. Each accepted reaction step also satisfies the original balances.
 
+For a single surface equilibrium `P + * ⇌ Y + Z`, the default
+`scheme="auto"` recognizes either direction and allows identical fragments.
+It selects finite gas exchange when the outlet is mirrored (`psu`), each
+kinetic step has gas on at most one side, dispersion is supplied and there
+is no custom node factory. This also applies to registered equilibrium fits.
+The inlet remains a reservoir. Interior gas and surface inventories advance
+together. The equilibrium relation supplies a Newton proposal. The full
+balances determine acceptance and implicit sensitivities.
+
+Inspect `integrate.contract["operator"]` to see the selected split.
+`rk2-finite-qe-be-rk2` uses smooth limited transport on the declared
+stencil. The schedule uses the feed composition and dispersion. Both
+Runge–Kutta stages check local carrier availability. If local carrier falls
+too low, reduce the time step or increase `transport_substeps` per half-step.
+Keep the schedule fixed across a fit. Automatic sizing above 4096 substeps
+requires an explicit choice. Inspect `first_transport_domain` and
+`second_transport_domain` in `integrate.with_diagnostics`. The historical
+keys `first_cn_domain` and `second_cn_domain` report the same checks.
+
+Use `scheme="inventory"` to require this structure. For other mechanisms
+the default retains the supplied Crank–Nicolson operators and prescribed
+gas reaction step. Pass `scheme="cn"` to reproduce that split explicitly.
+An unrestricted second-order stencil can yield negative gas concentrations
+at a sharp front even with very small time steps.
+
 Pass `k, inlet, theta0, c0` to `outlet.all` for outlet mole fractions.
 The inlet and initial gas concentrations use the molar units of the transport
 operators. `integrate` returns gas concentrations, coverages and the largest
@@ -211,3 +236,84 @@ velocity to the same value. A mismatched velocity fails at preparation.
 In the fully dynamic method-of-lines model, passing `transport="muscl-minmod"`
 to `circx.mkm.reactors.tcat_full.build_full_model` selects conservative, slope-limited
 advection. The stencil is part of the model specification for comparisons.
+
+### Smooth second-order upwind in the full kinetic model
+
+For an isothermal bed with the PSU outlet convention, select the transport
+explicitly. The parsed mechanism must retain all finite-rate steps.
+
+```python
+from circx.mkm.reactors.tcat_full import build_full_model
+
+model = build_full_model(
+    mech, bed, grid, operators,
+    transport="smooth_upwind2",
+    velocity="psu-variable",
+    rate_basis="per-catalyst-mass",
+)
+problem = crx.ODEProblem(model.rhs, model.pack(c0, theta0), model.admissible)
+result = crx.simulate(problem, (k, inlet_times, inlet_c), grid=times)
+if not result.success:
+    raise RuntimeError("Check the first rejected step before using the trajectory")
+```
+
+Here `k` contains all rate slots, including any derived reverse rate.
+Use the rate basis and velocity law of the experiment. The smooth limiter
+acts on the dimensionless advective flux, so variable velocity enters once.
+It retains the second-order correction on resolved monotone ramps and
+reduces it near extrema. The inlet and last donor have zero correction.
+The final half-cell has zero advective divergence and a mirrored diffusive
+boundary. Species-specific dispersion and surface kinetics are unchanged.
+
+This option reuses the spatial reconstruction from the smooth transport
+stage. The explicit stage also budgets carrier capacity using a finite
+step size. In this continuous right-hand side, the implicit solve checks
+the domain at each accepted state instead. Keep the time grid fixed when
+checking derivatives, then refine time and space separately at the same
+measurement times. Selecting only `grid.convection="upwind2"` keeps the
+original unrestricted stencil.
+
+## Reuse a compiled solve
+
+For repeated evaluations, keep the solver function, array shapes, data types
+and static loop counts fixed. Pass changing states and physical coefficients
+as array arguments. Enable double precision before creating arrays. Call
+`jax.block_until_ready` before stopping a timer, and separate the first
+compilation from repeated calls.
+
+The transport kernel accepts a normalized field with one row per dynamic
+cell. The inlet is a separate vector. The following example advances a
+two-species field twice with the same compiled function.
+
+```python
+import jax
+import jax.numpy as jnp
+from circx.core.integration.transport import transport
+
+jax.config.update("jax_enable_x64", True)
+field = jnp.zeros((10, 2))
+feed = jnp.array([0.18, 0.0])
+weights = jnp.ones(2)
+fourier = jnp.array([0.23, 0.14])
+
+def advance(y, co):
+    return transport(y, feed, co, fourier, weights, substeps=2)
+
+step = jax.jit(advance)
+field, ok = step(field, 0.36)
+assert bool(ok)
+field, ok = step(field, 0.32)
+assert bool(ok)
+```
+
+Courant and Fourier numbers refer to the whole requested interval. Use
+positive weights to track the remaining carrier fraction. A false status
+rejects the step. The limiter is piecewise differentiable, so check
+one-sided sensitivities near a change of active face. A valid state still
+needs time and space refinement for the requested accuracy.
+
+For the experimental CSP integrator, `circx.core.csp_integrator.solve_padded`
+returns fixed-size time, state and residual buffers plus a count of valid rows.
+Use the count to mask padding inside JAX. The convenience function `solve` in
+that module returns trimmed host arrays and measures one call by default.
+Set `benchmark=True` for three warmups and the median of seven timed calls.

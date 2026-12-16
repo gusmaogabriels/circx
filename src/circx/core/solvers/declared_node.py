@@ -24,7 +24,8 @@ def build_declared_node(*, kinetic_rates, constraints, admissible,
                         gas_equilibrium, surface_equilibrium,
                         residual_bounds, gas_mode, initialization,
                         gas_source=None, conservation_gas=None,
-                        conservation_surface=None, iterations=40):
+                        conservation_surface=None, iterations=40,
+                        state_scales=None, row_scales=None):
     """Build a flat-state implicit map with unknown ``z=[C,theta,xi]``.
 
     Callbacks ``kinetic_rates(C,theta,p)``, ``constraints(C,theta,p)`` and
@@ -63,12 +64,19 @@ def build_declared_node(*, kinetic_rates, constraints, admissible,
     in prescribed mode), and its differentiated result can seed the next call.
     Integrated extents remain defined at dt=0; this API never divides xi by dt.
 
+    Optional state_scales and row_scales are fixed positive references in
+    [C, theta, xi] and [gas, surface, constraint] order. Supply both to
+    change Newton coordinates. The physical inputs, outputs, residual bounds
+    and conservation checks retain their original units.
+
     Optional conservation row matrices must satisfy Lg*G+Ls*S=0 exactly in the
     supplied representation. The certificate reports actual inventory/surface
     change, subtracting the finite gas_source contribution; prescribed mode uses
     reconstructed reaction gas exchange. These diagnostics are not conditioning,
     root uniqueness, temporal accuracy or gradient-accuracy certificates.
     """
+    if (state_scales is None) != (row_scales is None):
+        raise ValueError("supply both state_scales and row_scales or neither")
     if gas_mode not in ('finite', 'prescribed'):
         raise ValueError("gas_mode must be 'finite' or 'prescribed'")
     if initialization not in ('preserve', 'require_consistent'):
@@ -168,7 +176,14 @@ def build_declared_node(*, kinetic_rates, constraints, admissible,
             input_valid=input_valid & jnp.all(jnp.abs(initial_constraint)<=scales[-ne:])
         equation=lambda z:residual(z,C0,theta0,p,dt,beta,rate_divisor)
         feasible=lambda z:input_valid & jnp.all(jnp.isfinite(z)) & domain(*unpack(z)[:2],p)
-        root=feasible_root(equation,initial,scales,feasible,iterations=int(iterations))
+        if state_scales is None:
+            root=feasible_root(equation,initial,scales,feasible,iterations=int(iterations))
+        else:
+            from .scaled_root import scaled_feasible_root
+            root = scaled_feasible_root(
+                equation, initial, scales, feasible, state_scales=state_scales,
+                row_scales=row_scales, iterations=int(iterations))
+
         C,theta,xi=unpack(root)
         raw=equation(root);scaled=raw/scales
         is_admissible=domain(C,theta,p)

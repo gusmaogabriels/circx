@@ -5,6 +5,10 @@ title: "circx: Coupled Integration, Reduction, and Constraints in JAX"
 authors:
   - family-names: Gusmão
     given-names: Gabriel S.
+    orcid: https://orcid.org/0000-0002-2857-6963
+  - family-names: Medford
+    given-names: Andrew J.
+    orcid: https://orcid.org/0000-0001-8311-9581
 version: "0.1.0"
 doi: 10.5281/zenodo.24916796
 license: MIT

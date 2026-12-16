@@ -1,0 +1,13 @@
+circx==0.1.0
+jax==0.8.2
+jaxlib==0.8.2
+numpy==2.4.6
+scipy==1.17.1
+discopt==0.12.0
+sympy==1.14.0
+pytest==9.2.0
+tcat-fit[fit] @ git+https://github.com/TransientCatalysis/tcat-fit.git@66d64d35c2b8415e3f4289db06cd03e8165caf64
+tcat-reduce @ git+https://github.com/TransientCatalysis/tcat-reduce.git@871d98a35a48fb07f83679c9531ef242c481aa2a
+tcat-tool-standard @ git+https://github.com/TransientCatalysis/tcat-tool-standard.git@0bb6b0ad4b773120beae290a697a507e1088b478
+tcat-data-standard @ git+https://github.com/TransientCatalysis/tcat-data-standard.git@9e47721d8fa3768ee878f10e1968e3ef19cc083f
+tcat-kinetics @ git+https://github.com/TransientCatalysis/tcat-kinetics.git@b2d7f6a05b891113c4925df9d392f8e260201161

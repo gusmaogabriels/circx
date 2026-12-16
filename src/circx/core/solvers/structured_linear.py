@@ -11,7 +11,6 @@ from numbers import Integral
 import jax
 import jax.numpy as jnp
 import jax.scipy.linalg as sla
-import numpy as np
 
 
 _SMALL_LU_WIDTH = 8
@@ -162,23 +161,24 @@ class LocalChainLayout:
 
     def _indices(self, groups):
         width = max(map(len, groups))
-        indices = np.zeros((len(groups), width), dtype=np.int32)
-        valid = np.zeros_like(indices, dtype=bool)
-        for i, group in enumerate(groups):
-            indices[i, :len(group)] = group
-            valid[i, :len(group)] = True
-        return jnp.asarray(indices), jnp.asarray(valid)
+        padded = tuple(g + (0,) * (width - len(g)) for g in groups)
+        lengths = jnp.asarray(tuple(map(len, groups)), dtype=jnp.int32)
+        return jnp.asarray(padded, dtype=jnp.int32), jnp.arange(width) < lengths[:, None]
 
     def _pattern(self):
-        allowed = np.zeros((self.size, self.size), dtype=bool)
-        for i, (retained, local) in enumerate(zip(self.retained, self.local)):
-            cell = retained+local
-            allowed[np.ix_(cell, cell)] = True
-            for j in (i-1, i+1):
-                if 0 <= j < len(self.retained):
-                    allowed[np.ix_(retained, self.retained[j])] = True
-        allowed[:, self.border] = True
-        return jnp.asarray(allowed)
+        # Static layout metadata. Form the dense mask with broadcast comparisons.
+        owner = [-1] * self.size
+        retained = [False] * self.size
+        for i, (shared, private) in enumerate(zip(self.retained, self.local)):
+            for index in shared + private:
+                owner[index] = i
+            for index in shared:
+                retained[index] = True
+        cell = jnp.asarray(owner, dtype=jnp.int32)
+        keep = jnp.asarray(retained)
+        distance = jnp.abs(cell[:, None] - cell[None, :])
+        return ((distance == 0) | (cell[None, :] == -1)
+                | ((distance == 1) & keep[:, None] & keep[None, :]))
 
     def factor(self, matrix):
         """Factor a real or complex matrix once for repeated linear solves.
