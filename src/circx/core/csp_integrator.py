@@ -17,7 +17,7 @@ Usage:
 """
 
 import time
-import numpy as np
+from statistics import median
 
 import jax
 import jax.numpy as jnp
@@ -94,134 +94,118 @@ def _csp_residual(f_fn, J_fn, y, h, beta):
     return jnp.max(jnp.abs(w * Lf))
 
 
-def solve(f, y0, t0=0.0, t1=1.0, h_init=None, beta=20.0, budget=500,
-          n_csp_iter=3, J_fn=None, max_dx=0.1, constraint_fn=None):
-    """Integrate a stiff ODE via general CSP decomposition.
+@partial(jit, static_argnames=('f', 'budget', 'n_csp_iter', 'J_fn'))
+def solve_padded(f, y0, t0=0.0, t1=1.0, h_init=None, beta=20.0, budget=500,
+                 n_csp_iter=3, J_fn=None, max_dx=0.1):
+    """Return device buffers (t, y, residual, valid row count) including row zero.
 
-    Args:
-        f: callable y -> dy/dt, must be JIT-compatible
-        y0: (n,) initial state (numpy or jax array)
-        t0, t1: integration interval
-        h_init: initial step size (default: (t1-t0)/budget)
-        beta: sigmoid steepness for fast/slow split (default 20)
-        budget: max scan steps
-        n_csp_iter: Newton iterations per CSP projection (default 3)
-        J_fn: optional callable y -> Jacobian (default: jacrev(f))
-        max_dx: max state change per step (timescale limiter)
-        constraint_fn: optional callable(y) -> float for tracking
-
-    Returns:
-        dict with t, y, wall_time_ms, csp_residual, constraint_violation
+    Keep the callable and scan lengths fixed between solves. States and scalar
+    controls are dynamic JAX inputs. Rows at and beyond the count are padding.
     """
-    y0_jnp = jnp.array(y0, dtype=jnp.float64)
+    y0_jnp = jnp.asarray(y0, dtype=jnp.float64)
     n = y0_jnp.shape[0]
-    t0, t1 = float(t0), float(t1)
-
     if J_fn is None:
-        J_fn = jit(jacrev(f))
-
+        J_fn = jacrev(f)
     if h_init is None:
         h_init = (t1 - t0) / budget
 
-    @partial(jit, static_argnums=())
-    def _scan_solve():
-        def _active(args):
-            y, t, h = args
+    def _active(args):
+        y, t, h = args
 
-            # CSP project current state onto slow manifold
-            y_csp = _csp_newton_solve(f, J_fn, y, h, beta, n_csp_iter)
+        # CSP project current state onto slow manifold
+        y_csp = _csp_newton_solve(f, J_fn, y, h, beta, n_csp_iter)
 
-            # Evaluate rates on the manifold
-            f1 = f(y_csp)
+        # Evaluate rates on the manifold
+        f1 = f(y_csp)
 
-            # Timescale-limited step size
-            tau = max_dx / (jnp.max(jnp.abs(f1)) + 1e-30)
-            tau = jnp.clip(tau, 1e-15, t1 - t)
-            h_use = jnp.minimum(tau, h * 2.0)
-            h_use = jnp.clip(h_use, 1e-15, t1 - t)
+        # Timescale-limited step size
+        tau = max_dx / (jnp.max(jnp.abs(f1)) + 1e-30)
+        tau = jnp.clip(tau, 1e-15, t1 - t)
+        h_use = jnp.minimum(tau, h * 2.0)
+        h_use = jnp.clip(h_use, 1e-15, t1 - t)
 
-            # Euler predict
-            y_pred = y_csp + h_use * f1
+        # Euler predict
+        y_pred = y_csp + h_use * f1
 
-            # CSP project predicted state
-            y_pred_csp = _csp_newton_solve(f, J_fn, y_pred, h_use, beta, n_csp_iter)
+        # CSP project predicted state
+        y_pred_csp = _csp_newton_solve(f, J_fn, y_pred, h_use, beta, n_csp_iter)
 
-            # Corrector rates
-            f2 = f(y_pred_csp)
+        # Corrector rates
+        f2 = f(y_pred_csp)
 
-            # Heun average
-            y_new = y_csp + 0.5 * h_use * (f1 + f2)
+        # Heun average
+        y_new = y_csp + 0.5 * h_use * (f1 + f2)
 
-            # Final CSP projection
-            y_final = _csp_newton_solve(f, J_fn, y_new, h_use, beta, n_csp_iter)
+        # Final CSP projection
+        y_final = _csp_newton_solve(f, J_fn, y_new, h_use, beta, n_csp_iter)
 
-            # CSP residual
-            resid = _csp_residual(f, J_fn, y_final, h_use, beta)
+        # CSP residual
+        resid = _csp_residual(f, J_fn, y_final, h_use, beta)
 
-            return y_final, t + h_use, h_use, resid
+        return y_final, t + h_use, h_use, resid
 
-        def _noop(args):
-            y, t, h = args
-            return y, t, h, jnp.float64(0.0)
+    def _noop(args):
+        y, t, h = args
+        return y, t, h, jnp.float64(0.0)
 
-        def step(carry, _):
-            y, t, h, n_saved, ts_buf, ys_buf, res_buf = carry
-            finished = t >= t1 - 1e-15
-            y_new, t_new, h_new, resid = cond(
-                finished, _noop, _active, (y, t, h))
+    def step(carry, _):
+        y, t, h, n_saved, ts_buf, ys_buf, res_buf = carry
+        finished = t >= t1 - 1e-15
+        y_new, t_new, h_new, resid = cond(
+            finished, _noop, _active, (y, t, h))
 
-            should_save = ~finished
-            ts_buf = ts_buf.at[n_saved].set(
-                jnp.where(should_save, t_new, ts_buf[n_saved]))
-            ys_buf = ys_buf.at[n_saved].set(
-                jnp.where(should_save, y_new, ys_buf[n_saved]))
-            res_buf = res_buf.at[n_saved].set(
-                jnp.where(should_save, resid, res_buf[n_saved]))
-            n_saved = n_saved + should_save.astype(jnp.int32)
+        should_save = ~finished
+        ts_buf = ts_buf.at[n_saved].set(
+            jnp.where(should_save, t_new, ts_buf[n_saved]))
+        ys_buf = ys_buf.at[n_saved].set(
+            jnp.where(should_save, y_new, ys_buf[n_saved]))
+        res_buf = res_buf.at[n_saved].set(
+            jnp.where(should_save, resid, res_buf[n_saved]))
+        n_saved = n_saved + should_save.astype(jnp.int32)
 
-            return (y_new, t_new, h_new, n_saved, ts_buf, ys_buf, res_buf), None
+        return (y_new, t_new, h_new, n_saved, ts_buf, ys_buf, res_buf), None
 
-        n_save = budget + 2
-        ts_buf = jnp.zeros(n_save)
-        ys_buf = jnp.zeros((n_save, n))
-        res_buf = jnp.zeros(n_save)
-        ts_buf = ts_buf.at[0].set(jnp.float64(t0))
-        ys_buf = ys_buf.at[0].set(y0_jnp)
+    n_save = budget + 2
+    ts_buf = jnp.zeros(n_save)
+    ys_buf = jnp.zeros((n_save, n))
+    res_buf = jnp.zeros(n_save)
+    ts_buf = ts_buf.at[0].set(jnp.float64(t0))
+    ys_buf = ys_buf.at[0].set(y0_jnp)
 
-        carry0 = (y0_jnp, jnp.float64(t0), jnp.float64(h_init),
-                   jnp.int32(1), ts_buf, ys_buf, res_buf)
-        carry_f, _ = scan(step, carry0, jnp.arange(budget))
-        _, _, _, n_saved, ts_buf, ys_buf, res_buf = carry_f
-        return ts_buf, ys_buf, res_buf, n_saved
+    carry0 = (y0_jnp, jnp.float64(t0), jnp.float64(h_init),
+               jnp.int32(1), ts_buf, ys_buf, res_buf)
+    carry_f, _ = scan(step, carry0, jnp.arange(budget))
+    _, _, _, n_saved, ts_buf, ys_buf, res_buf = carry_f
+    return ts_buf, ys_buf, res_buf, n_saved
 
-    # Timing: 3 warmup + 7 timed
-    for _ in range(3):
-        out = _scan_solve()
-        jax.block_until_ready(out)
+
+
+def solve(f, y0, t0=0.0, t1=1.0, h_init=None, beta=20.0, budget=500,
+          n_csp_iter=3, J_fn=None, max_dx=0.1, constraint_fn=None, *, benchmark=False):
+    """Return trimmed host arrays and elapsed milliseconds for one solve.
+
+    The first call can include compilation. Set benchmark=True to request the
+    previous median of seven timed solves following three warmups. For compiled
+    pipelines use solve_padded directly. The optional reporting callback accepts
+    host arrays as in earlier versions.
+    """
+    args = (f, y0, t0, t1, h_init, beta, budget, n_csp_iter, J_fn, max_dx)
+    if benchmark:
+        for _ in range(3):
+            jax.block_until_ready(solve_padded(*args))
     times = []
-    for _ in range(7):
-        t_start = time.perf_counter()
-        out = _scan_solve()
-        jax.block_until_ready(out)
-        times.append((time.perf_counter() - t_start) * 1e3)
-    wall_ms = float(np.median(times))
-
-    ts, ys, res, n_saved = out
-    n = int(n_saved)
-    ts_np = np.array(ts[:n])
-    ys_np = np.array(ys[:n])
-    res_np = np.array(res[:n])
-
+    for _ in range(7 if benchmark else 1):
+        start = time.perf_counter()
+        result = jax.block_until_ready(solve_padded(*args))
+        times.append((time.perf_counter() - start) * 1e3)
+    ts, ys, res, count = jax.device_get(result)
+    n = int(count)
+    cv = res[:n]
     if constraint_fn is not None:
-        cv = np.array([constraint_fn(ys_np[i]) for i in range(n)])
-    else:
-        cv = res_np
-
+        # This optional callback can be non-JAX Python. Keep its host ABI.
+        from numpy import asarray
+        cv = asarray([constraint_fn(y) for y in ys[:n]])
     return {
-        't': ts_np,
-        'y': ys_np,
-        'wall_time_ms': wall_ms,
-        'csp_residual': res_np,
-        'constraint_violation': cv,
-        'n_steps': n,
+        't': ts[:n], 'y': ys[:n], 'wall_time_ms': median(times),
+        'csp_residual': res[:n], 'constraint_violation': cv, 'n_steps': n,
     }

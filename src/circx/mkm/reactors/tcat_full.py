@@ -28,6 +28,8 @@ from typing import Callable
 import jax
 import jax.numpy as jnp
 
+from ...core.integration.transport import muscl_faces as _muscl_faces, smooth_upwind2_faces
+
 
 def _positive(value, name):
     value = float(value)
@@ -148,32 +150,10 @@ def _transport_coefficients(dispersion, velocity, grid, length, void):
     return matrices, boundaries
 
 
-def _muscl_faces(c, weights=None, total=None):
-    """Positive-flow minmod reconstruction with optional inert headroom.
-
-    Face i is supplied by node i. Each reconstructed component lies between
-    adjacent concentrations. Limit their combined increment if it would consume
-    over half of the donor's implicit inert. A zero interior component cannot
-    produce an outgoing species flux.
-    The boundary faces use their prescribed or upstream nodal values.
-    """
-    jumps = c[1:] - c[:-1]
-    left, right = jumps[:-1], jumps[1:]
-    same_direction = jnp.sign(left) == jnp.sign(right)
-    change = jnp.where(same_direction, jnp.sign(left) * jnp.minimum(abs(left), abs(right)), 0.)
-    increment = .5 * change
-    if weights is not None:
-        headroom = .5 * jnp.maximum(total - c[1:-1] @ weights, 0.)
-        increment_sum = increment @ weights
-        limit = increment_sum > headroom
-        scale = jnp.where(limit, headroom / jnp.where(limit, increment_sum, 1.), 1.)
-        increment = scale[:, None] * increment
-    interior = c[1:-1] + increment
-    return jnp.concatenate((c[:1], interior, c[-1:]), axis=0)
-
-
-def _native_transport(bed, grid, operators, gas, velocity, *, muscl=False):
+def _native_transport(bed, grid, operators, gas, velocity, *, muscl=False, smooth_upwind2=False):
     """Explicit isothermal transport; no temperature inference or cached rates."""
+    if smooth_upwind2 and (muscl or grid.outlet != 'psu'):
+        raise ValueError('smooth_upwind2 requires the psu outlet and a single reconstruction')
     total = _positive(operators['concentration_total'], 'total concentration')
     us = float(operators['superficial_velocity'])
     if not isfinite(us) or us < 0:
@@ -200,7 +180,7 @@ def _native_transport(bed, grid, operators, gas, velocity, *, muscl=False):
     length = float(bed.length_m)
     dz = length / (grid.n_nodes - 1)
     matrices, boundaries = _transport_coefficients(
-        dispersion, 0. if muscl else us, grid, length, void)
+        dispersion, 0. if muscl or smooth_upwind2 else us, grid, length, void)
 
     def transport(t, z, temperature, c_full, parameters, forcing):
         del t, z, temperature, parameters, forcing
@@ -210,7 +190,15 @@ def _native_transport(bed, grid, operators, gas, velocity, *, muscl=False):
         dc = jnp.einsum('snm,ms->ns', A, c) + b.T * c_full[0]
         non_inert = c_full @ jnp.asarray(weights, dtype=c_full.dtype)
         inert = total - non_inert
-        if muscl:
+        if smooth_upwind2:
+            # Reconstruct the dimensionless flux, including variable velocity,
+            # exactly once. The existing matrix now supplies dispersion only.
+            flux = c_full / total
+            if velocity == 'psu-variable':
+                flux = flux * (inert_feed * total / inert)[:, None]
+            faces = smooth_upwind2_faces(flux)
+            dc = dc + (us * total / (void * dz)) * (faces[:-1] - faces[1:])
+        elif muscl:
             # Shared face fluxes discretize -d(u*c)/dz, including the spatial
             # variation of u. Dispersion above retains the native closure.
             face = _muscl_faces(c_full, jnp.asarray(weights, dtype=c_full.dtype), total)
@@ -275,6 +263,10 @@ def build_full_model(mech, bed, grid, operators, *, temperature=None,
     at that composition. The model's diffusion and PSU outlet convention are
     retained. TCAT's original grid stencil is the default.
 
+    Passing transport="smooth_upwind2" selects smooth second-order upwind
+    reconstruction of the dimensionless advective flux at the PSU outlet
+    convention. Check admissibility at every accepted implicit step.
+
     Optional live constitutive callbacks (``forcing=(inlet_t,inlet_c)``):
 
     * temperature(t, z, state, p, forcing) -> scalar or (nodes,) kelvin;
@@ -324,9 +316,11 @@ def build_full_model(mech, bed, grid, operators, *, temperature=None,
     if rate_constants is None:
         rate_constants = lambda t, z, T, state, p, forcing: p
     if isinstance(transport, str):
-        if transport != 'muscl-minmod':
+        if transport not in ('muscl-minmod', 'smooth_upwind2'):
             raise ValueError('unknown isothermal transport choice: ' + transport)
-        transport = _native_transport(bed, grid, operators, gas, velocity, muscl=True)
+        transport = _native_transport(
+            bed, grid, operators, gas, velocity, muscl=transport == 'muscl-minmod',
+            smooth_upwind2=transport == 'smooth_upwind2')
     elif transport is None:
         transport = _native_transport(bed, grid, operators, gas, velocity)
     if not all(callable(f) for f in (temperature, rate_constants, transport)):

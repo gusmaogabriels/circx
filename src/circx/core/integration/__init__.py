@@ -1,1 +1,1 @@
-# Integration will be generalized from mkm-specific code in a future refactor
+"""Integration kernels, conservative transport and empirical grid refinement."""

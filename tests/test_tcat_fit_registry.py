@@ -18,7 +18,10 @@ def upstream(monkeypatch):
     def prepare(mech, reactor, run, dt, solver="native"):
         if run is not None:
             run.wait(timeout=3)
-        return registry[solver](mech, None, None, {}, rate_basis="per-site")
+        keywords = {}
+        if "compiler_velocity" in reactor:
+            keywords["velocity"] = reactor["compiler_velocity"]
+        return registry[solver](mech, None, None, {}, rate_basis="per-site", **keywords)
 
     spoke.prepare = prepare
     monkeypatch.setitem(sys.modules, "tcat_fit", SimpleNamespace(axial_fit=spoke))
@@ -79,3 +82,12 @@ def test_registry_conflict_fails_without_partial_install(upstream):
         adapter.register()
     assert upstream.prepare is original
     assert upstream.AXIAL_SOLVERS == {**before, name: "other solver"}
+
+@pytest.mark.parametrize("velocity", ["frozen", "psu-variable"])
+def test_compiler_accepts_matching_keyword_only(upstream, velocity):
+    adapter.register()
+    solver = adapter.solver_name("equilibrium", velocity)
+    reactor = {"velocity": velocity, "compiler_velocity": velocity}
+    assert upstream.prepare(None, reactor, None, 1, solver)["velocity"] == velocity
+    with pytest.raises(ValueError, match="disagrees"):
+        upstream.prepare(None, dict(reactor, compiler_velocity="other"), None, 1, solver)

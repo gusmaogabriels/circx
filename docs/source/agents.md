@@ -13,12 +13,11 @@ The local CLI example below runs the same oscillator. [Connection guide](https:/
 
 ## Command interface
 
-From a shell on the machine where you want the results, clone and install circx.
+Install the release on the machine where you want the results. Download the example input from the matching tag into a fresh working directory.
 
 ```sh
-git clone https://github.com/gusmaogabriels/circx.git
-cd circx
-python -m pip install .
+python -m pip install circx==0.1.0
+curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.1.0/examples/inputs/oscillator.json
 ```
 
 Installing circx provides the `circx` command. You can also invoke it with `python -m circx`.
@@ -27,8 +26,8 @@ Installing circx provides the `circx` command. You can also invoke it with `pyth
 circx --version
 circx capabilities
 circx schema
-circx validate examples/inputs/oscillator.json
-circx simulate examples/inputs/oscillator.json --output results/oscillator
+circx validate oscillator.json
+circx simulate oscillator.json --output results/oscillator
 circx feedback
 circx skill
 ```
@@ -48,7 +47,7 @@ history, not only the process exit code.
 
 ## Verify paper references
 
-From the checkout root, verify the 17 campaign file hashes and run the two
+Clone the tagged source with `git clone --branch v0.1.0 https://github.com/gusmaogabriels/circx.git`. From the checkout root, verify the 17 campaign file hashes and run the two
 Harrick regression tests.
 
 ```sh

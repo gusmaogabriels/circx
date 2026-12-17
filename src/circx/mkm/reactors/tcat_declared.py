@@ -1,7 +1,7 @@
 """Experimental TCAT axial-call adapter for supported declared-QE mechanisms.
 
-This preserves the supplied CN-half / prescribed-gas BE reaction / CN-half
-split. It is not the fully coupled declared_axial BE operator. An explicit
+Supported surface dissociations use limited transport and finite interior gas
+inventories. Other declarations retain the prescribed-gas CN split. An explicit
 denominator-QSS mode supports ordinary rational kinetic rows without QE;
 separate lump and vanish routes use declared logarithmic coordinates. The input
 is TCAT's already parsed Mechanism; callers still own physical parameter and
@@ -9,7 +9,7 @@ derived-slot construction. No upstream module or file is replaced.
 """
 from copy import deepcopy
 from fractions import Fraction
-from math import isfinite
+from math import ceil, isfinite
 from numbers import Integral
 
 import jax
@@ -143,7 +143,8 @@ def _structure(mech):
 def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable',
                              rate_basis='per-catalyst-mass', *,
                              residual_atol=1e-10, iterations=40,
-                             chemistry='equilibrium', node_factory=None):
+                             chemistry='equilibrium', node_factory=None, scheme='auto',
+                             transport_substeps=None):
     """Return TCAT-compatible ``integrate`` and ``outlet`` functions.
 
     All four numerical call inputs remain live: ``k`` is the fully packed
@@ -152,17 +153,18 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     include the supplied initial row. Node0 carries catalyst but is a gas
     reservoir, so its computed exchange is not an inventory update.
 
-    Startup preserves the raw supplied state. The first requested BE step
-    resolves an inconsistent initial QE state at its midpoint gas, without an
-    implicit preprojection. Postreaction gas and the second CN half need not
-    satisfy QE: that is the declared split's endpoint defect, not global BE.
+    The default chooses limited RK2 transport and finite gas exchange for
+    a single surface dissociation with diagonal gas exchange, mirrored outlet
+    and dispersion data. Request scheme='inventory' to require this path.
+    Set transport_substeps to fix the number of RK2 steps per half interval.
+    A custom node or unsupported structure retains the prescribed-gas split
+    with supplied CN operators. Request scheme='cn' to force that split.
 
-    This new numerical realization uses canonical feasible_root, fixed raw
-    residual_atol bounds and exact implicit derivatives. It does not reproduce
-    TCAT's Newton iterates/budget. Invalid roots or physical fields reject the
-    entire returned trajectory with NaNs and a nonfinite certificate. No
-    clipping, modified transport, fallback kinetics or tolerance relaxation is
-    performed. A finite certificate is not a trajectory/gradient accuracy proof.
+    Startup preserves the supplied state. The first BE reaction step resolves
+    inconsistent initial QE without a preprojection. Acceptance and implicit
+    derivatives use the original physical equations. Invalid roots or fields
+    reject the entire trajectory with NaNs and an infinite residual. Refine
+    time and space separately to assess trajectory and gradient accuracy.
     """
     if chemistry not in ('equilibrium', 'denominator-qss', 'lump', 'vanish'):
         raise ValueError('unknown declared chemistry mode: ' + str(chemistry))
@@ -220,6 +222,23 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         raise ValueError('transport matrix shapes disagree with the declared grid/species')
     if any(jnp.issubdtype(a.dtype, jnp.complexfloating) for a in (P, q, G)):
         raise TypeError('transport operators must be real')
+    from ._dissociation import build_dissociation_node, dissociation
+    pivot = dissociation(steps, equilibrium) if node_factory is None else None
+    eligible = (pivot is not None and grid.outlet == 'psu' and 'dispersion' in operators)
+    if scheme not in ('auto', 'inventory', 'cn'):
+        raise ValueError('unknown integration scheme')
+    if scheme == 'inventory' and not eligible:
+        raise ValueError('inventory requires dissociation, mirrored outlet and dispersion')
+    inventory = eligible and scheme != 'cn'
+    if transport_substeps is not None and (
+            not inventory or isinstance(transport_substeps, bool)
+            or not isinstance(transport_substeps, Integral) or transport_substeps < 1):
+        raise ValueError('transport_substeps requires inventory and a positive integer')
+    if inventory:
+        dz = grid.spacing(bed.length_m)
+        speed = operators['superficial_velocity']
+        if not (isfinite(dz) and dz > 0 and isfinite(speed) and speed >= 0):
+            raise ValueError('inventory requires positive spacing and nonnegative velocity')
     if velocity == 'psu-variable':
         us0 = operators['superficial_velocity']
         inert_feed, f_inj = operators['inert_feed_fraction'], operators['injector_fraction']
@@ -227,7 +246,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                 and 0 < inert_feed <= 1 and isfinite(float(f_inj)) and 0 < f_inj <= 1):
             raise ValueError('invalid PSU expansion metadata')
         courant = us0 / bed.void_fraction * dt / grid.spacing(bed.length_m)
-        if courant > .9:
+        if not inventory and courant > .9:
             raise ValueError('PSU explicit expansion Courant number exceeds the original 0.9 guard')
         injected = operators['injector_species']
         if injected is not None and injected not in gas:
@@ -304,19 +323,63 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         return valid
 
     Gk, Sk, Ge, Se = matrices
-    # An explicitly named caller-owned root route may supply a node factory.
-    # The default constructor and all transport/observation equations are unchanged.
+    def exchange(theta, k):
+        # Each gas term is affine at fixed coverage. Evaluate the loss
+        # coefficient directly to avoid subtracting near-equal sources.
+        one = activity(jnp.ones(ng, theta.dtype))
+        source = jnp.zeros_like(one)
+        loss = jnp.zeros_like(one)
+        for pos in kinetic:
+            step = steps[pos]
+            left, right = step['gas_reactant'], step['gas_product']
+            if left is None and right is None:
+                continue
+            i = gas_index[left if left is not None else right]
+            forward = k[step['forward_index']] * product(
+                step, 'reactants', 'rate_sites', 'gas_reactant', theta, one)
+            reverse = 0.
+            if step['reverse_index'] is not None:
+                reverse = k[step['reverse_index']] * product(
+                    step, 'products', 'sites_right', 'gas_product', theta, one)
+            source = source.at[i].add(reverse if left is not None else forward)
+            loss = loss.at[i].add(forward if left is not None else reverse)
+        return source, loss
+
     factory = build_declared_node if node_factory is None else node_factory
     if not callable(factory):
         raise TypeError('node_factory must be callable or None')
-    if scaled is not None:
+    options = dict(
+        kinetic_rates=rates, constraints=constraints, admissible=domain,
+        gas_kinetic=Gk, surface_kinetic=Sk, gas_equilibrium=Ge, surface_equilibrium=Se,
+        residual_bounds=(residual_atol,)*(ng+ns+ne),
+        initialization='preserve', iterations=iterations)
+    if inventory:
+        from circx.core.integration.adaptive_transport import replay_transport
+        node = build_dissociation_node(pivot, exchange, **options, gas_mode='prescribed')
+        finite = build_dissociation_node(pivot, exchange, **options, gas_mode='finite')
+        co = dt * speed / (2 * bed.void_fraction * dz)
+        fo = jnp.asarray(operators['dispersion']) * (dt / (2 * dz**2))
+        if (fo.shape != (ng,) or jnp.iscomplexobj(fo) or not isfinite(co)
+                or not jnp.all(jnp.isfinite(fo) & (fo >= 0))):
+            raise ValueError('finite Courant number and nonnegative dispersion per gas required')
+        feed = inert_feed if velocity == 'psu-variable' else None
+        weights = weight if feed is not None else jnp.ones(ng)
+        # At feed composition Co * feed / carrier**2 reduces to Co / feed.
+        # Freeze the schedule for AD. Both RK stages recheck actual headroom.
+        estimate = co if feed is None else co / feed
+        if transport_substeps is None:
+            load = 2 * (estimate + float(jnp.max(fo))) / .85
+            if not isfinite(load) or load > 4096:
+                raise ValueError('refine dt or specify transport_substeps for this grid')
+            count = max(1, ceil(load))
+        else:
+            count = int(transport_substeps)
+        schedule = jnp.full((count,), 1. / count, dtype=fo.dtype)
+        stencil = 'smooth_' + grid.convection
+    elif scaled is not None:
         node = build_scaled_node(mech, scaled, activity, domain, residual_atol, iterations)
     else:
-        node = factory(
-            kinetic_rates=rates, constraints=constraints, admissible=domain,
-            gas_kinetic=Gk, surface_kinetic=Sk, gas_equilibrium=Ge, surface_equilibrium=Se,
-            residual_bounds=(residual_atol,)*(ng+ns+ne), gas_mode='prescribed',
-            initialization='preserve', iterations=iterations)
+        node = factory(**options, gas_mode='prescribed')
     nodes = jax.vmap(lambda C, theta, k: node.step(C, theta, k, dt, beta, divisor),
                      in_axes=(0, 0, None))
 
@@ -331,10 +394,16 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         return drift+expand
 
     def react(C, theta, k):
-        result = nodes(C, theta, k)
-        updated = result['gas_if_inventory_updated']
-        if velocity == 'psu-variable':
-            updated = updated.at[1:].add(dt*expansion(C))
+        if inventory:
+            inlet = node.step(C[0], theta[0], k, dt, beta, divisor)
+            inside = jax.vmap(lambda c, t: finite.step(c, t, k, dt, beta, divisor))(C[1:], theta[1:])
+            result = jax.tree.map(lambda a, b: jnp.concatenate((a[None], b)), inlet, inside)
+            updated = result['gas']
+        else:
+            result = nodes(C, theta, k)
+            updated = result['gas_if_inventory_updated']
+            if velocity == 'psu-variable':
+                updated = updated.at[1:].add(dt*expansion(C))
         return dict(gas=updated, surface=result['surface'],
                     raw_residual=result['certificate']['raw_residual'],
                     valid=jnp.all(result['certificate']['valid']),
@@ -344,6 +413,10 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                     constraint_at_inventory_update=result['constraint_at_inventory_update'])
 
     def transport(C, inlet_mid):
+        if inventory:
+            trial = replay_transport(C/total, inlet_mid/total, co, fo, weights, feed,
+                                     scheme=stencil, schedule=schedule)
+            return trial.state*total
         return jnp.einsum('snm,ms->ns', P, C)+q.T*inlet_mid
 
     def advance(k, carry, inlet_mid):
@@ -432,7 +505,9 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         full = jnp.concatenate((inlet[:, None, :], gas_field), axis=1)
         endpoint = jax.vmap(jax.vmap(lambda C, th: constraints(C, th, k)))(full, surface_field)
         endpoint_domain = jax.vmap(jax.vmap(lambda C, th: domain(C, th, k)))(full, surface_field)
-        details = dict(observed, endpoint_constraint=endpoint,
+        # Keep legacy diagnostic names for existing clients.
+        details = dict(observed, first_transport_domain=observed['first_cn_domain'],
+            second_transport_domain=observed['second_cn_domain'], endpoint_constraint=endpoint,
             endpoint_qe_within_bounds=jnp.all(jnp.isfinite(endpoint)
                 & (jnp.abs(endpoint) <= residual_atol), axis=-1),
             endpoint_domain=endpoint_domain, trajectory_valid=valid)
@@ -468,4 +543,9 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     if scaled is not None:
         integrate.contract.update(operator='cn-prescribed-' + chemistry + '-be-cn',
                                   node_root_route='scaled-coordinate-feasible-root')
+    if inventory:
+        integrate.contract.update(operator='rk2-finite-qe-be-rk2', gas_mode='finite-interior',
+                                  node_root_route='dissociation', transport=stencil,
+                                  transport_substeps=count)
+        integrate.finite_node = finite
     return integrate, outlet
