@@ -30,14 +30,32 @@ published source or point to a file readers can open from the checkout. Intentio
 changes to a top-level directory or a required path belong in the same PR as
 the updated layout check and documentation.
 
-The `circx main checks` job passes only when the layout, distribution,
-installed-wheel tests, numerical comparisons, docs and Lean jobs all succeed.
-To enforce it in GitHub, import
-[`.github/main-ruleset.json`](.github/main-ruleset.json) under **Settings → Rules →
-Rulesets** in each repository. The rule requires the check from GitHub Actions
-on the current base and protects `main` against deletion and force pushes.
-For an exact-SHA promotion, qualify that SHA on a review branch in the
-destination repository before fast-forwarding `main`.
+## Qualifying a change locally
+
+The public repository requires the `circx/local-validation` commit status
+on the current pull request head. The branch must be up to date with
+`main`. The [ruleset](.github/main-ruleset.json) also prevents deletion
+and force pushes. Repository writers and integrations with status access
+can submit the result. The rule does not pin a particular GitHub App.
+
+Use [the validation workflow](.github/workflows/ci.yml) as the job list.
+Run the layout check, distribution build and validation, installed-wheel
+test matrix, pulsed CO benchmark, external comparisons, strict documentation
+build and Lean proofs. Use the same wheel across environments and retain
+the commit ID, checksum and per-job results. The Actions job named
+`circx main checks` reports a separate status.
+
+The local status does not disable GitHub Actions. For local-only validation,
+include `[skip ci]` in the branch commit and squash commit messages before
+pushing or merging. Keep the PR head commit marked when updating the PR.
+Version tags can trigger the release workflow. Create one only when ready
+to publish.
+
+Before submitting results, confirm that both the head and base still
+match the tested revisions. Report success only after all seven groups
+pass. Read the status back on the exact head. A new commit requires fresh
+validation. A squash merge creates a different commit, so compare the
+merged tree with the tested tree before preparing a release.
 
 ## Release a version
 
