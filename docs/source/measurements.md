@@ -247,3 +247,151 @@ includes a negative control where the extent passes while a sensitivity
 still misses the reference accuracy. These empirical criteria depend on
 the experiment, parameter point and calibration. Recheck them as the fit
 moves. Keep the chosen model and schedules fixed during differentiation.
+
+## Physical uncertainty after a fit
+
+Use `circx.physical_uncertainty` at a stationary interior fit. Supply the
+Jacobian of the requested physical quantities with respect to **all**
+scaled coordinates. Include nuisance columns even if a target has zero
+direct dependence on a calibration parameter.
+
+For example, let the fit coordinates be $H/(RT_0)$ and
+$S/R-H/(RT_0)$. The following local calculation uses independent log-rate
+observations with standard deviation 0.1. It reports $H$ in kJ per mole,
+$S$ in joules per mole per kelvin and $G(T_0)$ in kJ per mole.
+
+```python
+import numpy as np
+import circx as cx
+
+T = np.array([350., 410., 480.])
+D = 8.314 * np.array([[.410, 0.], [1., 1.]])
+targets = np.array([[1., 0.], [0., 1.], [1., -.410]]) @ D
+W = np.column_stack((1 - 410 / T, np.ones_like(T))) / .1
+u = cx.physical_uncertainty(
+    W, targets, method="whitened_jacobian", score=np.zeros(2), rcond=1e-7
+)
+print(u.rank, u.stable, u.covariance)
+```
+
+At 410 K alone, only the third target is locally estimable. A target's
+`leakage` is the fraction of its gradient outside the retained space.
+`estimable` uses the requested cutoff. `stable` also requires estimability
+a decade above and below it. Inspect `ranks`, `cutoffs` and `spectrum`.
+Unresolved variances are infinite and their cross covariances are undefined.
+
+Use `method="observed"` for the Hessian of the negative log likelihood,
+`"expected"` for expected Fisher information or `"gauss_newton"` for
+a Gauss–Newton matrix. The cutoff acts on singular values, or equivalently
+its square acts on information eigenvalues. Prefer a whitened Jacobian
+when available. Pass the gradient of the loss as `score`. For a mean
+loss, pass `count` equal to the averaging divisor to restore the summed
+score and information. Active bounds, nonstationarity and negative
+curvature invalidate this interior approximation. Use profiles to check
+nonlinear or weak directions.
+
+A small raw score can coincide with an almost flat objective. In addition
+to checking the largest absolute score component, the routine checks the
+norm of the summed score in the retained information directions, dividing
+each component by the corresponding singular value. For full positive
+observed curvature this is the Newton decrement
+$\sqrt{g^\mathsf{T}H^{-1}g}$. Both checks use `score_tol`. A unit change
+can affect the raw score. A pass is local and can occur in a different
+basin. Check multiple starts and the likelihood away from the optimum.
+
+Numerical rank excludes singular values at or below
+$8\epsilon\max(m,n)s_{\max}$ for a whitened matrix of shape $m$ by $n$.
+For a supplied information matrix the analogous floor applies to its
+eigenvalues before taking square roots. Here $\epsilon$ is float64 machine
+precision. Target leakage below `null_tol` is treated as negligible.
+Inspect the leakage and vary the parameter scales near this threshold.
+An exact nonzero component along a null direction precludes a finite
+linearized variance even if the numerical test misses it.
+
+## Which kinetic steps can be simplified during fitting?
+
+Run `python examples/inverse_reduction.py` from a checkout with the
+matching package installed. A transient feed drives a reversible uptake
+followed by conversion through an intermediate. An independent matrix
+solve generates six paired readings. Two later times test predictions.
+The full fit estimates a conversion frequency and a detector gain.
+The example tries pseudo-steady state (PSSH) for each nominated species,
+then quasi-equilibrium (QE) for the nominated reversible step.
+
+`circx.fit_partitions` runs outside JIT and compiles the observation,
+likelihood and derivatives for each fixed grid and partition. Enable
+JAX float64. Supply the following arguments.
+
+- `build(grid, species, reactions)` returns a differentiable function of
+  the unconstrained fit coordinates. Empty index tuples select the full
+  mechanism. For `chemical_dae`, pass the tuples as `pssh_species` and
+  `equilibrium_reactions`. Only nominate reversible columns and use
+  consistent initial conditions.
+- The function returns `circx.PartitionPrediction` with a matrix of predicted
+  readings shaped like the data, a shared positive definite channel
+  covariance, cumulative net extents, a second matrix of validation
+  predictions and a scalar Boolean success flag. Rows are independent.
+  Use common physical times, input histories, channel order and extent
+  units across grids. Include the solver and physical balance checks in
+  the flag. For a QE flux, recover the net extent from the balances.
+- Supply a starting vector, a differentiable vector of physical targets,
+  and the fit-coordinate indices to profile. Optional `offsets` are vectors
+  added to the finite optimum to test nearby parameters.
+- Use `grids=[(1, 256), (1, 512)]` for a mixed cell, for example. For an
+  axial problem use separate spatial and temporal comparisons such as
+  `[(41, 512), (81, 256), (81, 512)]`. The final pair is the reference.
+  A failing full fit or inadequate reference grid raises an error.
+- Specify each `circx.ReductionLimits` value for the experiment.
+
+| Limit | Maximum allowed change |
+| --- | --- |
+| sensitivity | Relative change of the expected information factor in any parameter direction |
+| readings, validation | Largest per-row distance after whitening with the reference covariance |
+| extent | Absolute difference in cumulative net extent, in the supplied units |
+| target | Absolute shift of a physical target in reference local standard errors |
+| noise | Largest absolute relative change of the channel variance in any linear combination, relative to the reference. Defaults to the covariance limit |
+| covariance | Entrywise target covariance change divided by the two reference standard deviations, for observed and expected information |
+| likelihood | Absolute change in twice the summed negative log likelihood |
+| profile | Change in twice the conditional loss penalty at either reference anchor |
+
+For reference and candidate sensitivity factors $A$ and $B$, the
+sensitivity check computes the largest ratio
+$\lVert(B-A)v\rVert_2/\lVert Av\rVert_2$ over nonzero directions $v$.
+It includes derivatives of the fitted covariance. The reference must
+have full stable column rank for this search. QE can preserve an
+equilibrium ratio while eliminating sensitivity to the exchange speed.
+
+The search tests additions in supplied order, starting with PSSH. A
+failed preliminary screen skips the refit. Use `screen=False` to attempt
+refits even for over-budget proposals. The acceptance limits stay fixed.
+Each surviving trial starts from the latest accepted fit. Inspect
+`result.trials` for its proposal, attempted refits, changes and failures.
+
+Every grid and partition uses the same profile points. These fix one
+coordinate at the finest full optimum plus or minus 1.96 local standard
+errors and refit the others. They test the shape of the likelihood at
+two points. They do not give confidence limits. Both unrestricted and
+conditional fits must pass the score and decrement checks on their free
+coordinates. The solver rejects losses whose floating-point spacing times
+64 reaches the smaller likelihood or profile budget. This guard catches
+severe cancellation. It cannot bound all likelihood evaluation errors.
+
+Each candidate faces three comparisons.
+
+1. Compare it with the original finite model on each grid.
+2. Compare its coarser results with its fine fit (`grid_`).
+3. Compare its coarser results directly with the finest full fit
+   (`combined_`). This catches grid and reduction errors that add up.
+
+The last two comparisons check the signals at the reference parameters
+and their supplied offsets, then compare refitted predictions, physical
+targets, covariance, likelihood and profile penalties. The initial full
+model must itself pass refinement. In the example the 128 and 256 step
+fits disagree by 0.525 in profile penalty, exceeding the 0.5 limit. With
+256 and 512 steps the intermediate PSSH and reversible QE pass together.
+Changing the slower species to PSSH fails the signal and extent limits.
+
+Pass the selected index tuples to `chemical_dae`. Validation predictions
+enter selection, so reserve separate data for an independent final test.
+This greedy local search does not establish global identifiability or
+coverage of intervals after selection.

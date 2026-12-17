@@ -285,3 +285,35 @@ def test_sensitivity_can_independently_limit_resolution_and_reduction():
     for tol in (0.0, np.nan, [[[0.1]]]):
         with pytest.raises(ValueError):
             plan(jacobian_atol=tol)
+
+
+@pytest.mark.parametrize("temperatures", [[350., 410., 480.], [410., 410., 410.]])
+def test_physical_uncertainty_in_centered_thermal_coordinates(temperatures):
+    # Physical coordinates are H (kJ/mol), S (J/mol/K). Fit H/(RT0) and
+    # S/R - H/(RT0). The off-diagonal term is essential for recovering S.
+    gas_constant, reference = 8.314, 410.
+    transform = gas_constant * np.array([[reference / 1000., 0.], [1., 1.]])
+    jac = np.column_stack((-1000. / np.array(temperatures), np.ones(3))) / gas_constant
+    cov = np.diag([.01, .02, .04]) + .002
+    rows = []
+    for gradient in [*np.eye(2), jac[1]]:
+        def evaluate(mapping):
+            return cx.measurement_change(
+                [.1, -.2, .3], np.zeros(3), covariance=cov, jacobian=jac @ mapping,
+                target_gradient=mapping.T @ gradient,
+            )
+
+        physical, scaled = evaluate(np.eye(2)), evaluate(transform)
+        identifiable = temperatures[0] != temperatures[1] or np.array_equal(gradient, jac[1])
+        assert physical.estimable == scaled.estimable == identifiable
+        if identifiable:
+            np.testing.assert_allclose(scaled.target_shift, physical.target_shift, atol=1e-11)
+            np.testing.assert_allclose(scaled.target_sd, physical.target_sd, rtol=1e-12)
+            rows.append(scaled.influence)
+        else:
+            assert np.isinf(scaled.target_sd) and scaled.target_shift is None
+
+    if len(rows) == 3:
+        expected = np.linalg.inv(jac.T @ np.linalg.solve(cov, jac))
+        physical_influence = np.array(rows[:2])
+        np.testing.assert_allclose(physical_influence @ physical_influence.T, expected, rtol=1e-12)

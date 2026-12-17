@@ -9,5 +9,6 @@ case "$(lake env lean --version)" in
 esac
 lake exe cache get Mathlib/Algebra/Module/LinearMap/Basic.lean \
   Mathlib/Analysis/Calculus/Deriv/MeanValue.lean Mathlib/Analysis/Calculus/Deriv/Pow.lean \
-  Mathlib/Tactic/Linarith.lean Mathlib/Tactic/Ring.lean
+  Mathlib/Analysis/Normed/Group/Basic.lean Mathlib/Tactic/Linarith.lean Mathlib/Tactic/Ring.lean
 lake env lean -DwarningAsError=true "$proof_dir/ExtentReduction.lean"
+lake env lean -DwarningAsError=true "$proof_dir/InverseBounds.lean"
