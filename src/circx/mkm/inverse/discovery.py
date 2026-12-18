@@ -34,14 +34,22 @@ def _metrics(t, imbalance, gross, decay, fraction):
     d = np.abs(imbalance)
     ratios = np.divide(d, gross, out=np.zeros_like(d), where=gross > 0)
     ratios[(gross == 0) & (d > 0)] = np.inf
-    active = weights @ gross
-    total = weights @ d
+    active = weights @ gross.reshape(len(t), -1)
+    total = weights @ d.reshape(len(t), -1)
     if not np.isfinite(active).all() or not np.isfinite(total).all():
         raise ValueError("nonfinite integrated activity")
     integrated = np.divide(total, active, out=np.zeros_like(total), where=active > 0)
-    passed = np.all(d <= fraction * gross, axis=0)
-    # Discovery.integrated_fraction also requires a positive denominator.
-    return ratios.max(0), integrated, decay.min(0), active > 0, passed
+    # Integrate each cell separately. An inactive or unbalanced interior
+    # cell must veto the shared constraint, even with a clean outlet.
+    axes = tuple(range(d.ndim - 1))
+    by_cell = (-1, d.shape[-1])
+    return (
+        ratios.max(axes),
+        integrated.reshape(by_cell).max(0),
+        decay.min(axes),
+        (active > 0).reshape(by_cell).all(0),
+        np.all(d <= fraction * gross, axis=axes),
+    )
 
 
 @dataclass(frozen=True)
@@ -68,10 +76,13 @@ class KineticDiscovery:
     def __post_init__(self):
         _positive(self.horizon, "horizon")
         _positive(self.min_relaxations, "min_relaxations")
-        if np.asarray(self.initial).dtype != np.float64:
-            raise ValueError("automatic discovery requires float64 initial states")
+        self._check_initial()
         if _positive(self.balance_fraction, "balance_fraction") >= 1:
             raise ValueError("balance_fraction must be below one")
+
+    def _check_initial(self):
+        if np.asarray(self.initial).dtype != np.float64:
+            raise ValueError("automatic discovery requires float64 initial states")
 
     def _times(self, grid):
         t = np.asarray(self.times(grid), dtype=float)
@@ -191,7 +202,8 @@ class KineticDiscovery:
                 active &= flowing
                 balanced &= passes
                 startup_ok &= sp
-                reversible &= (f > 0).any(0) & (r > 0).any(0)
+                both = (f > 0).any(0) & (r > 0).any(0)
+                reversible &= both.reshape(-1, m).all(0)
 
         records = []
         for i, key in enumerate(keys):
@@ -254,3 +266,105 @@ class KineticDiscovery:
                 )
             )
         return tuple(records)
+
+
+@dataclass(frozen=True)
+class SpatialDiscovery(KineticDiscovery):
+    """One common partition across coupled cells with shared stoichiometry.
+
+    initial(grid) returns a float64 (cells, species) array. Rates, transport
+    and admissibility see that state shape. Rates return two (cells, reactions)
+    arrays. The observation callback sees a leading time axis and local indices.
+    The dense coupled solve is intended for small spatial models.
+    """
+
+    def _check_initial(self):
+        if not callable(self.initial):
+            raise ValueError("spatial discovery requires initial(grid)")
+
+    def _coupled(self, grid):
+        cells = grid[0]
+        matrix = np.asarray(self.stoichiometry, dtype=float)
+        if matrix.ndim != 2 or not matrix.size or not np.isfinite(matrix).all():
+            raise ValueError("supply a finite local stoichiometric matrix")
+        n, m = matrix.shape
+        shape = (cells, n)
+        initial = np.asarray(self.initial(grid))
+        if initial.shape != shape or initial.dtype != np.float64 or not np.isfinite(initial).all():
+            raise ValueError("initial(grid) must return finite float64 (cells, species)")
+
+        def rates(t, y, q):
+            f, r = map(jnp.asarray, self.directional_rates(t, y.reshape(shape), q))
+            if f.shape != (cells, m) or r.shape != f.shape:
+                raise ValueError("expected two (cells, reactions) rate arrays")
+            return f.ravel(), r.ravel()
+
+        def flow(t, y, q):
+            u = jnp.asarray(self.transport(t, y.reshape(shape), q))
+            if u.shape != shape:
+                raise ValueError("expected (cells, species) transport sources")
+            return u.ravel()
+
+        def domain(t, y, q):
+            return self.admissible(t, y.reshape(shape), q)
+
+        def observe(grid, t, y, q, s, r):
+            # The first block carries the local indices common to every cell.
+            return self.observe(
+                grid,
+                t,
+                y.reshape((len(t), cells, n)),
+                q,
+                tuple(i for i in s if i < n),
+                tuple(j for j in r if j < m),
+            )
+
+        return KineticDiscovery(
+            np.kron(np.eye(cells), matrix),
+            rates,
+            initial.ravel(),
+            self.times,
+            self.method,
+            observe,
+            self.horizon,
+            self.balance_fraction,
+            self.min_relaxations,
+            transport=None if self.transport is None else flow,
+            admissible=None if self.admissible is None else domain,
+        )
+
+    def __call__(self, grid, species, reactions):
+        model = self._coupled(grid)
+        n, m = np.shape(self.stoichiometry)
+
+        def expand(indices, size):
+            indices = tuple(indices)
+            if any(type(i) is not int or not 0 <= i < size for i in indices):
+                raise ValueError("invalid local partition index")
+            return tuple(cell * size + i for cell in range(grid[0]) for i in indices)
+
+        return model(grid, expand(species, n), expand(reactions, m))
+
+    def _kernels(self, grid, *, batched=False):
+        times, trajectory, probe = self._coupled(grid)._kernels(grid, batched=batched)
+        cells = grid[0]
+        n, m = np.shape(self.stoichiometry)
+
+        def local(q, nodes):
+            ok, (d, g, k, f, r) = trajectory(q, nodes)
+
+            def unpack(x):
+                return x.reshape((len(nodes), cells, -1))
+
+            def fields(x):
+                split = cells * n
+                return jnp.concatenate((unpack(x[:, :split]), unpack(x[:, split:])), axis=-1)
+
+            return ok, (fields(d), fields(g), fields(k), unpack(f), unpack(r))
+
+        def shared(q, factors):
+            # Perturb the same pair or storage coefficient in every cell.
+            tiled = [jnp.tile(factors[..., :n], cells), jnp.tile(factors[..., n : n + m], cells)]
+            return probe(q, jnp.concatenate(tiled, axis=-1))
+
+        return times, jax.jit(local), jax.jit(shared)

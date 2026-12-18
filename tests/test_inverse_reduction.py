@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 import circx as cx
-from circx.mkm.inverse.reduction import _information, _relative
+from circx.mkm.inverse._compiled import information as _information
+from circx.mkm.inverse.reduction import _relative
 
 jax.config.update("jax_enable_x64", True)
 LIMITS = cx.ReductionLimits(0.05, 0.25, 0.01, 0.1, 0.1, 1.0, 0.5, 0.25)
@@ -169,8 +170,14 @@ def _fit_scalar(signal, data, covariance=None, **options):
 
 
 def test_raw_score_and_agreement_at_the_optimum_can_mislead():
-    with pytest.raises(ValueError, match="decrement"):
-        _fit_scalar(lambda q, c, s: jnp.array([[1e-8 * q]]), [[0.9]])
+    # A tiny initial score hides a 0.9 SD displacement. Newton must take
+    # the correction even though the score is already below tolerance.
+    small = _fit_scalar(lambda q, c, s: jnp.array([[1e-8 * q]]), [[0.9]])
+    fit = small.reference[-1]
+    assert fit.parameters[0] == pytest.approx(9e7, rel=1e-10)
+    assert fit.decrement <= 1e-7
+    for covariance in (fit.observed, fit.expected):
+        np.testing.assert_allclose(covariance, [[1e16]], rtol=1e-12)
     with pytest.raises(ValueError, match="profile"):
         _fit_scalar(lambda q, c, s: jnp.array([[q + c * q**3]]), [[0.0]])
     with pytest.raises(ValueError, match="likelihood"):

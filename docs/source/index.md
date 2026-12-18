@@ -40,6 +40,10 @@ structure
 scaling
 adaptive
 measurements
+hybrid
+spatial_discovery
+precision_provider
+lumping
 ```
 
 ```{toctree}

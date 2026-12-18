@@ -484,10 +484,11 @@ Use a separate call for different times, channel layouts, calibration models,
 target definitions, grid families or solver settings. Keep all callback
 dependencies immutable for the entire call. Do not use stateful callbacks.
 
-The default SciPy trust-region solver also supports batches. The optional
-compiled optimizer uses damped Newton steps and requires positive curvature
-in the free coordinates. It can reject starting points that the default method
-can handle. It counts rejected steps against the iteration limit. The host
+Both JAX optimizers support batches. The default hybrid uses an Optax
+L-BFGS warm start followed by damped Newton. With `optimizer="newton"`
+or the legacy `compiled=True` shorthand, the initial free-coordinate
+Hessian must already be positive definite. Both methods count rejected
+steps against the iteration limit. The host
 rechecks stationarity, numerical rank and physical covariance. The compiled
 covariance calculation provides an independent full-rank cross-check.
 Speed probes at two and ten times the original scale run together. Candidate
@@ -537,3 +538,10 @@ selection effects. Return `None` when evidence is unavailable. The flags are
 caller attestations. CircX cannot establish simultaneous coverage from a
 local Hessian alone. Omitting the callback leaves the ordinary comparison
 limits in force without a physical precision claim.
+
+## Additional inverse methods
+
+- [Hybrid Optax and Newton fits](hybrid.md) explains the default warm start and differentiation of a stationary solution.
+- [Spatial discovery](spatial_discovery.md) checks a proposed constraint in every reactor cell.
+- [Simultaneous precision](precision_provider.md) computes statistical widths for calibrated affine Gaussian fits.
+- [Exact lumping](lumping.md) combines indistinguishable species in closed first-order networks.

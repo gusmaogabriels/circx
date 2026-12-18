@@ -55,3 +55,12 @@ def test_isolated_reversible_uptake():
     assert co2_response(k, 1, 0.5, coupled=True) == pytest.approx((2, 1 / 3))
     with pytest.raises(ValueError, match="K3"):
         co2_response(np.zeros(9), 1, 0.5, coupled=True)
+
+
+def test_finite_oxygen_bracket():
+    # At z=1/2 and K3=1, oxygen storage is 2/7 per site.
+    # k2=2 and gas oxygen 1/4 after uptake give z² + z/2 = 1/2.
+    k = [0, 0, 2, 0, 1, 0, 0, 0, 1]
+    load, slope = co2_response(k, 1., 0.5, coupled=True, oxygen=0.25 + 1/7)
+    assert load == pytest.approx(2/7, abs=1e-14)
+    assert slope == pytest.approx(7/9, abs=1e-14)
