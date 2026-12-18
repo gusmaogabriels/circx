@@ -35,6 +35,10 @@ dev = ["build>=1.2", "twine>=7", "ruff>=0.9"]
 [project.scripts]
 circx = "circx.cli:main"
 
+[project.entry-points."tcat_fit.axial_solvers"]
+circx-finite-inventory = "circx.mkm.reactors.tcat_fit:compile_finite"
+circx-equilibrium-startup = "circx.mkm.reactors.tcat_fit:compile_equilibrium_startup"
+
 [tool.hatch.version]
 path = "src/circx/_version.py"
 

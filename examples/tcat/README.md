@@ -178,3 +178,43 @@ dispersion are required. The inlet gas is prescribed. Interior gas and
 coverages satisfy the coupled backward Euler equations. A failed step rejects
 the trajectory. Check startup resolution, then refine space and time
 separately before interpreting a fit.
+
+## Use the installed axial solvers with tcat-fit 0.4.0
+
+The example above keeps its pinned dependencies. In an environment with
+tcat-fit 0.4.0, install this checkout and enable JAX x64 before starting Python.
+Use the installed entry points directly. No call to `register()` is needed.
+
+```python
+from tcat_fit import axial_fit, solver_plugins
+
+def prepare_bed(mech, reactor, run, dt, *, equilibrium=False):
+    name = "circx-equilibrium-startup" if equilibrium else "circx-finite-inventory"
+    pin = solver_plugins.canonical("plugin:" + name)
+    return axial_fit.prepare(mech, reactor, run, dt, solver=pin)
+```
+
+Save the pinned solver name and the exact input specification with each fit.
+TCAT checks the installed version and source digest on replay. Use a mirrored
+outlet, dispersion coefficients and a supported single-site mechanism.
+
+* **Finite rates** keep every reaction kinetic. Supply a mechanism with no
+  equilibrium rows. The transport schedule targets a nominal load of at most
+  0.5 per RK2 step. On an empty interior surface a failed root proposal gets
+  a second guess from a half step. The solver still advances the full interval
+  and checks its original balances.
+* **Equilibrium startup** requires a declared surface dissociation at
+  equilibrium. It divides each of the first 24 output intervals into eight
+  equal steps for transport and chemistry, linearly interpolating the inlet.
+  The solver retains the supplied initial state and output times. Place
+  switches on the input grid. The finer steps cannot recover missing inlet
+  events.
+
+Both paths check every transport stage and local solve. Compare predictions
+at the same measurement times after refining the time step and mesh separately.
+For a fixed startup duration in a refinement study, use
+`compile_axial_integrator(..., startup_refinement=(intervals, subdivisions))`
+and double the interval count when halving the time step. Check the equilibrium
+approximation against the finite model over the parameter region used for fitting.
+A small residual alone establishes neither discretization accuracy nor the
+validity of a reduction.

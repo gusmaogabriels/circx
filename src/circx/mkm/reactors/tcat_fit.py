@@ -129,3 +129,30 @@ if __name__ == "__main__":
 
     register()
     raise SystemExit(fit_main())
+
+
+def _inventory_plugin(mech, bed, grid, operators, velocity, rate_basis, **options):
+    import jax
+
+    if not jax.config.x64_enabled:
+        raise ValueError("CIRCX inventory plugins require JAX_ENABLE_X64=1")
+    return compile_axial_integrator(
+        mech, bed, grid, operators, velocity=velocity, rate_basis=rate_basis,
+        scheme="inventory", **options
+    )
+
+
+def compile_finite(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for fully kinetic declarations."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="finite", startup_seed=True, transport_target=.5,
+    )
+
+
+def compile_equilibrium_startup(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for dissociation with a fixed, refined startup."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="equilibrium", startup_refinement=(24, 8)
+    )
