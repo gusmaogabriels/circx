@@ -175,3 +175,70 @@ def test_zero_coverage_roundoff_in_newton_proposal():
     valid, invalid = jax.jit(jax.vmap(solve))(jnp.array([0., 1e-4]))
     np.testing.assert_array_equal(valid, [0., 2.])
     assert jnp.isnan(invalid).all()
+
+
+def test_refined_clean_start_keeps_physical_gates():
+    args = switch_configuration("upwind2")
+    k = 10.**jnp.array([1., -4., 6., -4., 8., 6., -15., 4., 10.])
+    inlet = jnp.zeros((17, 3)).at[:, 1].set(.18*args[-1]["concentration_total"])
+    state = (jnp.zeros((11, 4)), jnp.zeros((10, 3)))
+    plain, _ = compile_axial_integrator(*args, rate_basis="per-site")
+    coarse = plain.with_diagnostics(k, inlet, *state)
+    assert not coarse[3]["local_root_valid"].all() and jnp.isinf(coarse[2])
+    solve, _ = compile_axial_integrator(*args, rate_basis="per-site", startup_refinement=(24, 8))
+    gas, surface, worst, details = solve.with_diagnostics(k, inlet, *state)
+    assert details["trajectory_valid"] and details["endpoint_domain"].all()
+    assert details["local_root_valid"].shape == (16,)
+    assert details["local_residual"].max() == worst <= 1.e-10
+    assert gas.min() >= 0 and surface.min() >= 0
+    assert jnp.isinf(solve(k, -inlet, *state)[2])
+
+
+def test_startup_matches_separate_fine_prefix_and_coarse_restart():
+    m, bed, grid, ops = configuration()
+    k, inlet, theta, empty = inputs()
+    inlet = inlet.at[1:3, 1].multiply(.5)
+    options = dict(rate_basis="per-site", transport_substeps=2)
+
+    def make(**kwargs):
+        return compile_axial_integrator(m, bed, grid, ops, **options, **kwargs)
+
+    solve, out = make(startup_refinement=(2, 2))
+    coarse, _ = make()
+    fine, _ = compile_axial_integrator(m, bed, grid, dict(ops, dt=ops["dt"]/2), **options)
+    times = jnp.array([0., .5, 1., 1.5, 2.])
+    supply = jax.vmap(lambda v: jnp.interp(times, jnp.arange(3), v), in_axes=1,
+                      out_axes=1)(inlet[:3])
+    first = fine(k, supply, theta, empty)
+    rest = coarse(k, inlet[2:], first[1][-1], first[0][-1])
+    gas, surface, err = solve(k, inlet, theta, empty)
+    assert max(err, first[2], rest[2]) <= 1.e-10
+    for i, field in enumerate((gas, surface)):
+        np.testing.assert_allclose(field, jnp.concatenate((first[i][:4:2], rest[i])), atol=1.e-13)
+    last, worst = out.with_certificate(k, inlet, theta, empty)
+    assert worst <= 1.e-10
+    np.testing.assert_allclose(last, gas[:, -1], atol=1.e-13)
+    assert solve(k, inlet[:1], theta, empty)[2] == 0.
+
+    def reading(x):
+        return out(k.at[1].multiply(jnp.exp(x)), inlet, theta, empty, "B")[-1]
+
+    fd = (reading(1.e-4) - reading(-1.e-4))/2.e-4
+    assert abs(fd) > 1.e-12
+    np.testing.assert_allclose([jax.grad(reading)(0.), jax.jvp(reading, (0.,), (1.,))[1]],
+                               fd, rtol=2.e-5, atol=1.e-15)
+
+
+def test_startup_contract():
+    for invalid in ((0, 2), (True, 2), (1, 1), (1, 2.5), (2,), 2):
+        with pytest.raises(ValueError, match="startup_refinement"):
+            compile_axial_integrator(*configuration(), startup_refinement=invalid)
+    with pytest.raises(ValueError, match="startup_refinement"):
+        compile_axial_integrator(*configuration(), scheme="cn", startup_refinement=(2, 4))
+    with pytest.raises(ValueError, match="startup_seed"):
+        compile_axial_integrator(*configuration(), startup_seed=True)
+    for target in (0., .86, np.nan):
+        with pytest.raises(ValueError, match="transport_target"):
+            compile_axial_integrator(*configuration(), transport_target=target)
+    with pytest.raises(ValueError, match="transport_target"):
+        compile_axial_integrator(*configuration(), transport_target=.5, transport_substeps=2)

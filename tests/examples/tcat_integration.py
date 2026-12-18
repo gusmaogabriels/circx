@@ -306,3 +306,38 @@ def test_registered_inverse(experiment, monkeypatch):
 
     monkeypatch.setattr(bridge, "prepare", prepare)
     fit(experiment, limited=True, smooth="smooth_upwind2")
+
+
+def test_installed_inventory_plugins(experiment):
+    import json
+
+    from tcat_kinetics import mechanism
+
+    from examples.tcat.run import DEFAULT_SPEC
+
+    plugins = pytest.importorskip("tcat_fit.solver_plugins", reason="requires tcat-fit 0.4.0")
+    qe, run = experiment
+    finite = mechanism.from_document(json.loads(DEFAULT_SPEC.read_bytes()))
+    config = dict(mechanism.spec_reactor(qe), convection="upwind2")
+    registry = axial_fit.AXIAL_SOLVERS.copy()
+    original = axial_fit.prepare
+    for name, mech, wrong, chemistry in (
+        ("circx-finite-inventory", finite, qe, "finite"),
+        ("circx-equilibrium-startup", qe, finite, "equilibrium"),
+    ):
+        live = "plugin:" + name
+        pin = plugins.canonical(live)
+        assert pin.startswith(live + "@")
+        with pytest.raises(ValueError, match="pinned"):
+            plugins.canonical(pin + "0")
+        with pytest.raises(ValueError, match="QE"):
+            axial_fit.prepare(wrong, config, run, .004, solver=pin)
+        p = axial_fit.prepare(mech, config, run, .004, solver=pin)
+        assert p.solver == pin and p.integrate.contract["chemistry"] == chemistry
+        if mech is qe:
+            assert p.integrate.contract["startup_refinement"] == (24, 8)
+        k = jnp.ones(mech.n_slots)
+        y, worst = p.outlet.with_certificate(k, p.inlet[:28], p.theta0, p.c0)
+        assert y.shape == (28, len(mech.gas))
+        assert worst <= 1.e-10 and jnp.all(jnp.isfinite(y) & (y >= 0))
+    assert registry == axial_fit.AXIAL_SOLVERS and original is axial_fit.prepare

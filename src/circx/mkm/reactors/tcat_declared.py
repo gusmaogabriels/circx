@@ -151,7 +151,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                              rate_basis='per-catalyst-mass', *,
                              residual_atol=1e-10, iterations=40,
                              chemistry='equilibrium', node_factory=None, scheme='auto',
-                             transport_substeps=None):
+                             transport_substeps=None, startup_refinement=None,
+                             startup_seed=False, transport_target=.85):
     """Return TCAT-compatible ``integrate`` and ``outlet`` functions.
 
     All four numerical call inputs remain live: ``k`` is the fully packed
@@ -168,6 +169,14 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     a single surface dissociation with diagonal gas exchange, mirrored outlet
     and dispersion data. Request scheme='inventory' to require this path.
     Set transport_substeps to fix the number of RK2 steps per half interval.
+    With automatic subdivisions transport_target sets the nominal load
+    per RK2 step. The actual stage guard remains unchanged. For fully kinetic
+    empty beds startup_seed=True retries failed interior root proposals
+    using a half interval solely as a guess for the original equations.
+    For inventory schemes startup_refinement=(intervals, subdivisions)
+    resolves the first intervals on a fixed finer clock. Inlet values are
+    interpolated linearly. All substeps must pass the physical checks.
+    Returned samples stay on the original grid.
     A custom node or unsupported structure retains the prescribed-gas split
     with supplied CN operators. Request scheme='cn' to force that split.
 
@@ -245,6 +254,18 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     if scheme == 'inventory' and not eligible:
         raise ValueError('inventory requires dissociation, mirrored outlet and dispersion')
     inventory = eligible and scheme != 'cn'
+    if not isinstance(startup_seed, bool) or (startup_seed and not kinetic_only):
+        raise ValueError('startup_seed is a boolean option for finite chemistry')
+    if not 0 < transport_target <= .85 or (transport_target != .85 and
+            (not inventory or transport_substeps is not None)):
+        raise ValueError('transport_target requires automatic inventory steps and 0 < target <= 0.85')
+    if startup_refinement is not None:
+        if (not inventory or not isinstance(startup_refinement, tuple)
+                or len(startup_refinement) != 2
+                or any(isinstance(x, bool) or not isinstance(x, Integral)
+                       for x in startup_refinement)
+                or startup_refinement[0] < 1 or startup_refinement[1] < 2):
+            raise ValueError('startup_refinement requires inventory and integers (intervals >= 1, subdivisions >= 2)')
     if transport_substeps is not None and (
             not inventory or isinstance(transport_substeps, bool)
             or not isinstance(transport_substeps, Integral) or transport_substeps < 1):
@@ -398,7 +419,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         # Freeze the schedule for AD. Both RK stages recheck actual headroom.
         estimate = co if feed is None else co / feed
         if transport_substeps is None:
-            load = 2 * (estimate + float(jnp.max(fo))) / .85
+            load = 2 * (estimate + float(jnp.max(fo))) / transport_target
             if not isfinite(load) or load > 4096:
                 raise ValueError('refine dt or specify transport_substeps for this grid')
             count = max(1, ceil(load))
@@ -423,10 +444,33 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         expand = -(C[1:]/bed.void_fraction)*(u_in/inert_local[1:]*grad_total)[:, None]
         return drift+expand
 
-    def react(C, theta, k):
+    def react(C, theta, k, step=dt):
         if inventory:
-            inlet = node.step(C[0], theta[0], k, dt, beta, divisor)
-            inside = jax.vmap(lambda c, t: finite.step(c, t, k, dt, beta, divisor))(C[1:], theta[1:])
+            inlet = node.step(C[0], theta[0], k, step, beta, divisor)
+            def interior(c, t):
+                return finite.step(c, t, k, step, beta, divisor)
+
+            def seed_from_half(c, t):
+                # Proposals have no derivative path, including rejected NaNs.
+                # Only the full-interval root supplies the solution and tangent.
+                sg = jax.lax.stop_gradient
+
+                def proposal(h):
+                    trial = finite.step(sg(c), sg(t), sg(k), h, beta, divisor)
+                    return jnp.concatenate((trial['gas'], trial['surface'])), trial['certificate']['valid']
+
+                seed, valid = proposal(step)
+                guess = jax.lax.cond(valid, lambda: seed, lambda: proposal(.5*step)[0])
+                return finite.step(c, t, k, step, beta, divisor, seed=sg(guess))
+
+            def all_cells(fn):
+                return jax.vmap(fn)(C[1:], theta[1:])
+
+            if startup_seed and iterations:
+                inside = jax.lax.cond(jnp.all(theta[1:] == 0),
+                                      lambda: all_cells(seed_from_half), lambda: all_cells(interior))
+            else:
+                inside = all_cells(interior)
             result = jax.tree.map(lambda a, b: jnp.concatenate((a[None], b)), inlet, inside)
             updated = result['gas']
         else:
@@ -442,19 +486,19 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                     equilibrium_extent=result['equilibrium_extent'],
                     constraint_at_inventory_update=result['constraint_at_inventory_update'])
 
-    def transport(C, inlet_mid):
+    def transport(C, inlet_mid, fraction):
         if inventory:
-            trial = replay_transport(C/total, inlet_mid/total, co, fo, weights, feed,
+            trial = replay_transport(C/total, inlet_mid/total, co*fraction, fo*fraction, weights, feed,
                                      scheme=stencil, schedule=schedule)
             return trial.state*total
         return jnp.einsum('snm,ms->ns', P, C)+q.T*inlet_mid
 
-    def advance(k, carry, inlet_mid):
+    def advance(k, carry, inlet_mid, fraction=1.):
         C, theta, worst, valid = carry
-        middle = transport(C, inlet_mid)
+        middle = transport(C, inlet_mid, fraction)
         full = jnp.vstack((inlet_mid[None, :], middle))
-        result = react(full, theta, k)
-        updated = transport(result['gas'][1:], inlet_mid)
+        result = react(full, theta, k, dt*fraction)
+        updated = transport(result['gas'][1:], inlet_mid, fraction)
         residual = jnp.max(jnp.abs(result['raw_residual']))
         after_first_cn = field_valid(full)
         after_reaction = field_valid(result['gas'][1:])
@@ -491,14 +535,41 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         factor = jax.lax.stop_gradient(jnp.where(valid, 1., jnp.nan))
         return tuple(v*factor for v in values), jnp.where(valid, worst, jnp.inf)
 
+    def march(k, inlet, theta0, c0, valid, select):
+        initial = (c0, theta0, jnp.asarray(0., c0.dtype), valid)
+        midpoints = .5*(inlet[1:]+inlet[:-1])
+
+        def ordinary(carry, midpoint):
+            carry, info = advance(k, carry, midpoint)
+            return carry, select(carry, info)
+
+        if startup_refinement is None or not len(midpoints):
+            return jax.lax.scan(ordinary, initial, midpoints)
+
+        intervals, parts = startup_refinement
+        stop = min(intervals, len(midpoints))
+        weights = ((jnp.arange(parts, dtype=inlet.dtype) + .5)/parts)[:, None]
+
+        def refined(carry, endpoints):
+            left, right = endpoints
+            mids = (1 - weights)*left + weights*right
+            carry, info = jax.lax.scan(lambda c, x: advance(k, c, x, 1./parts), carry, mids)
+            # Diagnostics on an output interval include every internal solve.
+            interval = {name: jnp.max(v) if name == 'local_residual' else jnp.all(v)
+                        for name, v in info.items()}
+            return carry, select(carry, interval)
+
+        carry, early = jax.lax.scan(refined, initial, (inlet[:stop], inlet[1:stop+1]))
+        if stop == len(midpoints):
+            return carry, early
+        carry, late = jax.lax.scan(ordinary, carry, midpoints[stop:])
+        return carry, jax.tree.map(lambda a, b: jnp.concatenate((a, b)), early, late)
+
     @jax.jit
     def integrate(k, inlet, theta0, c0):
         k, inlet, theta0, c0, valid = inputs(k, inlet, theta0, c0)
-        def body(carry, midpoint):
-            carry, _ = advance(k, carry, midpoint)
-            return carry, carry[:2]
-        (_, _, worst, valid), (cs, ts) = jax.lax.scan(
-            body, (c0, theta0, jnp.asarray(0., c0.dtype), valid), .5*(inlet[1:]+inlet[:-1]))
+        (_, _, worst, valid), (cs, ts) = march(
+            k, inlet, theta0, c0, valid, lambda c, info: c[:2])
         fields, worst = finish((jnp.concatenate((c0[None], cs)),
                                 jnp.concatenate((theta0[None], ts))), worst, valid)
         return fields[0], fields[1], worst
@@ -506,11 +577,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     @jax.jit
     def integrate_outlet(k, inlet, theta0, c0):
         k, inlet, theta0, c0, valid = inputs(k, inlet, theta0, c0)
-        def body(carry, midpoint):
-            carry, _ = advance(k, carry, midpoint)
-            return carry, carry[0][-1]
-        (_, _, worst, valid), last = jax.lax.scan(
-            body, (c0, theta0, jnp.asarray(0., c0.dtype), valid), .5*(inlet[1:]+inlet[:-1]))
+        (_, _, worst, valid), last = march(
+            k, inlet, theta0, c0, valid, lambda c, info: c[0][-1])
         fields, worst = finish((jnp.concatenate((c0[-1][None], last)),), worst, valid)
         return fields[0], worst
 
@@ -524,11 +592,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         QE defects are reported, never projected or silently treated as zero.
         """
         k, inlet, theta0, c0, valid = inputs(k, inlet, theta0, c0)
-        def body(carry, midpoint):
-            carry, observed = advance(k, carry, midpoint)
-            return carry, (carry[0], carry[1], observed)
-        (_, _, worst, valid), (cs, ts, observed) = jax.lax.scan(
-            body, (c0, theta0, jnp.asarray(0., c0.dtype), valid), .5*(inlet[1:]+inlet[:-1]))
+        (_, _, worst, valid), (cs, ts, observed) = march(
+            k, inlet, theta0, c0, valid, lambda c, info: (c[0], c[1], info))
         fields, worst = finish((jnp.concatenate((c0[None], cs)),
                                 jnp.concatenate((theta0[None], ts))), worst, valid)
         gas_field, surface_field = fields
@@ -579,5 +644,9 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                                   transport_substeps=count)
         if kinetic_only:
             integrate.contract.update(operator='rk2-finite-be-rk2', node_root_route='kinetic')
+        if startup_seed:
+            integrate.contract['startup_seed'] = 'half-step-proposal'
+        if startup_refinement is not None:
+            integrate.contract['startup_refinement'] = startup_refinement
         integrate.finite_node = finite
     return integrate, outlet

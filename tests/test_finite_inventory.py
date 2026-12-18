@@ -175,3 +175,34 @@ def test_nearly_saturated_reversible_conversion():
             change = h * (forward * a * c - reverse * p * vacancy)
             assert abs(a - initial[0] + change) <= 1e-10
             assert abs(p - p0 - change + h * loss * p) <= 1e-10
+
+
+def test_clean_seed_solves_original_interval_and_tangent():
+    # A short Newton budget exposes the need for a better initial guess.
+    m, bed, grid, ops = five_steps()
+    h = ops["dt"] = .00075
+    k = jnp.array([1., 1., 1.e3, 1.e4, 1.e5, 1.e4, 1., 1., 1., 1.])
+    gas = jnp.zeros((11, 3)).at[1:, 1].set(3.)
+    theta = jnp.zeros((11, 4))
+    solve, _ = compile_finite(m, bed, grid, ops, iterations=4, startup_seed=True)
+
+    def oxygen(x):
+        result = solve.reaction_step(gas, theta, k.at[2].multiply(jnp.exp(x)))
+        return result["surface"][1, 2], result
+
+    (c, state), grad = jax.jit(jax.value_and_grad(oxygen, has_aux=True))(0.)
+    assert state["valid"] and jnp.max(jnp.abs(state["raw_residual"])) <= 1.e-10
+    # Closed cell with no carbon. Eliminate gas through the oxygen inventory,
+    # and differentiate the two remaining backward Euler equations directly.
+    beta = bed.bulk_density_kg_per_m3 * bed.site_density_mol_per_kg / bed.void_fraction
+    b = state["surface"][1, 1]
+    v = 1 - b - c
+    p = 3 - beta*(b + c/2)
+    np.testing.assert_allclose(state["gas"][1, 1], p, atol=1.e-11, rtol=0)
+    a = h * k[2] / ops["concentration_total"]
+    np.testing.assert_allclose([b + c/2, c/2], [a*p*v - h*k[3]*b,
+                               h*(k[4]*b*v - k[5]*c*c)], atol=1.e-10, rtol=0)
+    matrix = [[1 + a*(beta*v + p) + h*k[3], .5 + a*(beta*v/2 + p)],
+              [h*k[4]*(b - v), .5 + h*(k[4]*b + 2*k[5]*c)]]
+    tangent = np.linalg.solve(matrix, [a*p*v, 0.])[1]
+    np.testing.assert_allclose(grad, tangent, rtol=1.e-9)
