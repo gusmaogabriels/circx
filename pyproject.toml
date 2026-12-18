@@ -19,7 +19,7 @@ classifiers = [
 ]
 dependencies = [
   "jax>=0.8.2,<0.9", "jaxlib>=0.8.2,<0.9", "numpy>=2,<3",
-  "scipy>=1.14,<2", "diffrax>=0.7.2,<0.8", "equinox>=0.13.8,<0.14",
+  "optax>=0.2.6,<0.3", "diffrax>=0.7.2,<0.8", "equinox>=0.13.8,<0.14",
   "pydantic>=2.11,<3",
 ]
 
@@ -27,9 +27,8 @@ dependencies = [
 Repository = "https://github.com/gusmaogabriels/circx"
 
 [project.optional-dependencies]
-hybrid = ["optax>=0.2.6,<0.3"]
 units = ["sympy>=1.12,<2"]
-test = ["optax>=0.2.6,<0.3", "pytest>=8,<10", "hypothesis>=6", "mpmath>=1.3", "sympy>=1.12,<2", "chex>=0.1.8", "jsonschema>=4"]
+test = ["scipy>=1.14,<2", "pytest>=8,<10", "hypothesis>=6", "mpmath>=1.3", "sympy>=1.12,<2", "chex>=0.1.8", "jsonschema>=4"]
 docs = ["sphinx==8.2.3", "myst-parser==4.0.1", "sphinx-rtd-theme==3.0.2"]
 dev = ["build>=1.2", "twine>=7", "ruff>=0.9"]
 

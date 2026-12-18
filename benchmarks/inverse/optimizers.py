@@ -50,7 +50,7 @@ def measure(method):
 
 
 if __name__ == "__main__":
-    methods = ["scipy", "newton", "hybrid"]
+    methods = ["newton", "hybrid"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--method", choices=methods)
     parser.add_argument("--repeats", type=int, default=1)

@@ -1,7 +1,8 @@
 """Dimensionless checks for a synthetic switch and an oxygen-only local probe."""
 
+import jax
+import jax.numpy as jnp
 import numpy as np
-from scipy.optimize import brentq
 
 
 def transport_numbers(bed, grid, operators):
@@ -42,15 +43,37 @@ def co2_response(k, h, rho, *, coupled, oxygen=0.18):
         raise ValueError("invalid reaction step, inventory or oxygen fraction")
     inventory = rho if coupled else 0.0
 
-    def residual(z):
-        b = z**2 / k[4]
-        y = oxygen - inventory * (b + z / 2) / (1 + z + b)
-        return (1 + h * k[3]) * b + z / 2 - h * k[2] * y
-
-    z = brentq(residual, 0, 2 * h * k[2] * oxygen, xtol=1e-20)
+    with jax.enable_x64():
+        z = float(_oxygen_ratio(jnp.asarray(k), h, inventory, oxygen))
+    if not np.isfinite(z):
+        raise ArithmeticError("unresolved oxygen balance")
     vacancy = 1 / (1 + z + z**2 / k[4])
     # Linearized CO and CO2 surface balances, including CO readsorption.
     a = 1 + h * k[1] / (1 + inventory * h * k[0] * vacancy)
     c = h * k[6] * vacancy * a / (a + h * k[5] * z * vacancy)
     load = rho * h * k[8] * vacancy * (1 + c) / (1 + h * k[7] + c)
     return load, 1 / (1 + load) if coupled else 1 - load
+
+
+@jax.jit
+def _oxygen_ratio(k, h, inventory, oxygen):
+    """Bisect the increasing oxygen balance on its nonnegative bracket."""
+    def residual(z):
+        b = z**2 / k[4]
+        y = oxygen - inventory * (b + z / 2) / (1 + z + b)
+        return (1 + h * k[3]) * b + z / 2 - h * k[2] * y
+
+    def step(bounds):
+        lo, hi = bounds
+        mid = lo + 0.5 * (hi - lo)
+        value = residual(mid)
+        return jnp.where(value < 0, mid, lo), jnp.where(value < 0, hi, mid)
+
+    def unresolved(bounds):
+        lo, hi = bounds
+        return hi - lo > 1e-20 + 4 * jnp.finfo(k.dtype).eps * hi
+
+    upper = 2 * h * k[2] * oxygen
+    lo, hi = jax.lax.while_loop(unresolved, step, (0., upper))
+    z = lo + 0.5 * (hi - lo)
+    return jnp.where(jnp.isfinite(residual(z)), z, jnp.nan)

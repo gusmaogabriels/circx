@@ -6,7 +6,6 @@ Run python -m examples.instrument_fit. All values are illustrative.
 import numpy as np
 import jax
 import jax.numpy as jnp
-from scipy.optimize import least_squares
 import circx as cx
 
 # A* -> P(g) + *  or  A* -> Q(g) + *. One micromole initially.
@@ -55,20 +54,22 @@ def refit(grid, truth):
     W = [cx.exposure_weights(grid, t, w) for t, w in zip(STARTS, WIDTHS)]
 
     def forward(p):
-        k, h = np.exp(p[:2])
-        progress = 1 - np.r_[1.0, np.cumprod(1 / (1 + (k + h) * np.diff(grid)))]
+        k, h = jnp.exp(p[:2])
+        decay = jnp.cumprod(1 / (1 + (k + h) * jnp.diff(grid)))
+        progress = 1 - jnp.concatenate((jnp.ones(1), decay))
         first = progress * k / (k + h)
-        return np.r_[
-            100 * (np.einsum("ij,j->i", W[0], progress)) + p[2],
-            100 * (np.einsum("ij,j->i", W[1], first)) + p[3],
-        ], first[-1]
+        return jnp.concatenate((
+            100 * (W[0] @ progress) + p[2],
+            100 * (W[1] @ first) + p[3],
+        )), first[-1]
 
-    fit = least_squares(
-        lambda p: (forward(p)[0] - truth) / SD, PARAMETERS, xtol=1e-13, ftol=1e-13, gtol=1e-13
-    )
-    if not fit.success:
-        raise RuntimeError(fit.message)
-    return fit.x, forward(fit.x)[1]
+    def loss(p, data):
+        return 0.5 * jnp.sum(((forward(p)[0] - data) / SD) ** 2)
+
+    fit = cx.hybrid_minimizer(loss)(jnp.asarray(PARAMETERS), truth)
+    if not np.isfinite(fit).all():
+        raise RuntimeError("nonstationary instrument fit")
+    return np.asarray(fit), float(forward(fit)[1])
 
 
 def main():

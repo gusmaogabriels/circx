@@ -1,12 +1,17 @@
 # Hybrid Optax and Newton fits
 
-Install the optional solver with `pip install 'circx[hybrid]'`. Enable
-64-bit JAX before constructing inputs. The inverse workflow accepts
-`optimizer="scipy"` (the default trust-region method), `optimizer="newton"`
-(the existing `compiled=True` path), or `optimizer="hybrid"`. Both JAX
-optimizers run entirely on device inside each solve. Python controls
+Enable 64-bit JAX before constructing inputs. The default
+`optimizer="hybrid"` combines Optax L-BFGS and JAX Newton. Choose
+`optimizer="newton"` for a local Newton solve. For compatibility,
+`compiled=True` without an explicit optimizer selects Newton.
+Both optimizers run on device inside each solve. Python controls
 candidate selection and verifies rank, uncertainty, physical evidence and
 the precision budget between solves.
+
+Earlier versions used SciPy trust-exact by default. Remove
+`optimizer="scipy"` from existing calls. Both current choices use the same
+convergence and precision checks. The package includes Optax. JAX itself
+depends on SciPy, and independent reference tests use SciPy directly.
 
 ## Refit a mechanism
 
@@ -84,6 +89,6 @@ From the repository root with the test extra installed, run
 Each fresh CPU process fits three datasets on two grids, including a repeated
 dataset. The driver rotates the method order, includes compilation time,
 and checks selection decisions, estimates, covariance and profile penalties
-against the first trust-region run. Additional gradient tracing can make
+against the first Newton run. Additional gradient tracing can make
 the hybrid slower on short fits. Compare costs at the same precision and
 include unsuccessful fits when evaluating a new application.

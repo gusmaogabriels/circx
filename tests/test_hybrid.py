@@ -30,7 +30,7 @@ def test_indefinite_start_implicit_derivatives_and_failures():
         fit(x.astype(jnp.float32), data)
 
 
-@pytest.mark.parametrize("optimizer", ["scipy", "newton", "hybrid"])
+@pytest.mark.parametrize("optimizer", [None, "newton", "hybrid"])
 def test_joint_precision_and_conditional_profiles(optimizer):
     # Joint fit of amplitude and a shared offset, both models affine.
     def build(grid, species, reactions):
@@ -73,4 +73,4 @@ def test_joint_precision_and_conditional_profiles(optimizer):
                 fit.penalties, (fit.anchors.ravel() - fit.parameters[0]) ** 2 / 0.005, atol=1e-9
             )
     with pytest.raises(ValueError, match="optimizer"):
-        cx.fit_partitions(**kw, optimizer="other")
+        cx.fit_partitions(**kw, optimizer="scipy")

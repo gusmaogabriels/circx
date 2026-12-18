@@ -9,7 +9,7 @@ from functools import lru_cache
 
 import jax
 import numpy as np
-from scipy.linalg import expm
+from jax.scipy.linalg import expm
 
 import circx as cx
 
@@ -54,7 +54,7 @@ class Trial:
 def run(nx, nt, model, p):
     y = initial(np.arange(nx) / nx)
     P = projection(model)
-    half = P @ expm(P @ generator(p) @ P / (2 * nt)) @ P
+    half = P @ np.asarray(expm(P @ generator(p) @ P / (2 * nt))) @ P
     history = [y]
     substeps = 0
     for _ in range(nt):

@@ -4,16 +4,13 @@ import math
 
 import jax
 import jax.numpy as jnp
+import optax
 
 from ._compiled import newton
 
 
 def _hybrid(gradient, terms, *, steps=8, memory=5):
     """Count every trial, including backtracks, against one shared budget."""
-    try:
-        import optax
-    except ImportError as exc:
-        raise ImportError("install circx[hybrid] to use the hybrid optimizer") from exc
     lbfgs = optax.scale_by_lbfgs(memory_size=memory)
     refine = newton(terms)
 

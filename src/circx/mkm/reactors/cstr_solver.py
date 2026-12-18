@@ -78,10 +78,7 @@ def _polish_cstr_balances(mkm, mparams, inlet, outlet, theta, tau, factor, T,
         jac[pivots, :n] = 0
         jac[pivots, n:] = pool
         row_scale = np.maximum(np.max(abs(jac), axis=1), 1e-300)
-        try:
-            step = np.linalg.solve(jac / row_scale[:, None], -balance / row_scale)
-        except np.linalg.LinAlgError:
-            break
+        step = np.array(jnp.linalg.solve(jac / row_scale[:, None], -balance / row_scale))
         if not np.all(np.isfinite(step)):
             break
         # Limit the step at the boundary while allowing exact zero species to
@@ -102,8 +99,6 @@ def _cold_cstr_states(mkm, mparams, inlet, tau, factor, T, P_bar):
     selected units. This pseudo-time system has the requested stationary
     balances. Its elapsed time is used only to generate initial states.
     """
-    from scipy.integrate import BDF
-
     n = mkm.nobs
     M = np.asarray(mkm.M)
     capacity = np.asarray(mkm.site_capacity)
@@ -113,42 +108,67 @@ def _cold_cstr_states(mkm, mparams, inlet, tau, factor, T, P_bar):
     state = np.r_[inlet, bare]
     paired = M.shape[1] % 2 == 0 and np.array_equal(M[:, ::2], -M[:, 1::2])
 
-    @jax.jit
-    def rate_jacobian(activity):
-        return _analytical_dr_dx(mkm, mparams, activity, T)[0]
+    M = jnp.asarray(M)
+    feed = jnp.asarray(inlet)
 
-    def activity(state):
-        gas = state[:n]
-        return jnp.asarray(np.r_[P_bar * gas / gas.sum(), state[n:]])
+    def activity(x):
+        gas = x[:n]
+        return jnp.concatenate((P_bar * gas / gas.sum(), x[n:]))
 
-    def derivative(_, state):
-        rates = np.asarray(mkm.r(mparams, [activity(state), T]))
+    def derivative(x):
+        rates = mkm.r(mparams, [activity(x), T])
         # Subtract each reversible pair before summing across reactions.
         source = M[:, ::2] @ (rates[::2] - rates[1::2]) if paired else M @ rates
-        return np.r_[(inlet - state[:n]) / tau + factor * source[:n], source[n:]]
+        return jnp.concatenate(((feed - x[:n]) / tau + factor * source[:n], source[n:]))
 
-    def jacobian(_, state):
-        gas = state[:n]
-        jac = M @ np.asarray(rate_jacobian(activity(state))).T
-        jac[:, :n] = P_bar / gas.sum() * (jac[:, :n] - (jac[:, :n] @ (gas / gas.sum()))[:, None])
-        jac[:n] *= factor
-        jac[np.arange(n), np.arange(n)] -= 1 / tau
-        return jac
+    def jacobian(x):
+        gas = x[:n]
+        jac = M @ _analytical_dr_dx(mkm, mparams, activity(x), T)[0].T
+        columns = jac[:, :n]
+        pressure = P_bar / gas.sum() * (columns - (columns @ (gas / gas.sum()))[:, None])
+        jac = jac.at[:, :n].set(pressure).at[:n].multiply(factor)
+        return jac.at[jnp.arange(n), jnp.arange(n)].add(-1 / tau)
 
     state_scale = np.r_[np.full(n, inlet.sum()), np.asarray(mkm.pool_indicator).T @ capacity]
     atol = state_scale * np.r_[np.full(n, 1e-14), np.full(len(bare), 1e-23)]
+    pool = jnp.asarray(mkm.pool_indicator)
+    pivots = n + jnp.array([int(p) for p, _ in mkm.isites])
+    inventory = jnp.pad(pool, ((0, 0), (n, 0)))
+
+    # Pseudo-transient continuation. Only the corrected stationary balances
+    # are reported. Use a linearly implicit step and replace each redundant
+    # balance by its pool constraint to avoid losing the conservation mode.
+    @jax.jit
+    def advance(x, h, horizon):
+        def step(carry):
+            i, t, x, h = carry
+            h = jnp.minimum(h, horizon - t)
+            A = jnp.eye(len(x)) / h - jacobian(x)
+            A = A.at[pivots].set(inventory)
+            b = derivative(x).at[pivots].set(capacity - inventory @ x)
+            scale = jnp.maximum(jnp.max(abs(A), axis=1), 1.e-300)
+            delta = jnp.linalg.solve(A / scale[:, None], b / scale)
+            y = x + delta
+            # Bound progress per species, including entry from zero. This
+            # limits seed motion and never certifies a physical solution.
+            change = jnp.max(abs(delta) / (abs(x) + 1e-12 * state_scale))
+            good = jnp.isfinite(y).all() & jnp.all(y >= -10 * atol) & (change <= 0.1)
+            factor = jnp.where(good, jnp.where(change < .05, 1.5, 1.), .25)
+            next_x = jnp.where(good, jnp.maximum(y, 0.), x)
+            return i + 1, jnp.where(good, t + h, t), next_x, h * factor
+
+        def running(carry):
+            i, t, _, h = carry
+            return (i < 6000) & (t < horizon) & (t + h > t)
+
+        return jax.lax.while_loop(running, step, (0, 0., x, h))
+
+    h = 1e-8 * tau
     for span in (0.1, 100., 1e5, 1e9):
-        integrator = BDF(derivative, 0., state, span * tau, jac=jacobian, rtol=3e-9, atol=atol)
-        for _ in range(6000):
-            if integrator.status != "running":
-                break
-            integrator.step()
-        state = integrator.y
-        if not np.all(np.isfinite(state)) or np.any(state < -10 * atol):
+        _, time, state, h = advance(jnp.asarray(state), h, span * tau)
+        if not time >= span * tau:
             return
-        yield np.maximum(state, 0.)
-        if integrator.status != "finished":
-            return
+        yield np.asarray(state)
 
 
 def cstr_steady_state(mkm, mparams, C_in, tau, W_cat, T, P,

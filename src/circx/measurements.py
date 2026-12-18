@@ -1,8 +1,11 @@
 """Host diagnostics for calibrated observations on a fixed physical schedule."""
 
 from dataclasses import dataclass
+import jax
+import jax.numpy as jnp
 import numpy as np
-from scipy.linalg import norm, solve_triangular
+from jax.scipy.linalg import solve_triangular
+
 from .core.integration.refinement import _refine, coordinates
 
 
@@ -80,6 +83,18 @@ class MeasurementChange:
     influence: np.ndarray | None = None
 
 
+@jax.jit
+def _scaled_norm(x):
+    # Rescale before squaring so a 1e-200 signal does not become zero.
+    peak = jnp.max(jnp.abs(x))
+    return peak * jnp.linalg.norm(x / jnp.where(peak == 0, 1., peak))
+
+
+def _norm(x):
+    with jax.enable_x64():
+        return float(_scaled_norm(x))
+
+
 def _noise(sigma, covariance, n):
     if (sigma is None) == (covariance is None):
         raise ValueError("supply either sigma or covariance")
@@ -91,11 +106,16 @@ def _noise(sigma, covariance, n):
     c = _real(covariance, "covariance")
     if c.shape != (n, n) or not np.isfinite(c).all() or not np.allclose(c, c.T, rtol=1e-12, atol=0):
         raise ValueError("expected a finite symmetric covariance on the full record")
-    try:
-        lower = np.linalg.cholesky(c)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("covariance must be positive definite") from exc
-    return np.sqrt(c.diagonal()), lambda x: solve_triangular(lower, x, lower=True)
+    with jax.enable_x64():
+        lower = jnp.linalg.cholesky(c, symmetrize_input=False)
+    if not np.isfinite(lower).all():
+        raise ValueError("covariance must be positive definite")
+
+    def whiten(x):
+        with jax.enable_x64():
+            return np.asarray(solve_triangular(lower, x, lower=True))
+
+    return np.sqrt(c.diagonal()), whiten
 
 
 def measurement_change(
@@ -135,7 +155,7 @@ def measurement_change(
     if not np.isfinite(d).all() or not np.isfinite(ratios).all():
         raise ValueError("reading difference exceeds numerical range")
     largest = int(np.argmax(ratios))
-    common = (float(norm(d)), largest, float(ratios[largest]))
+    common = (_norm(d), largest, float(ratios[largest]))
     if jacobian is None:
         if target_gradient is not None or rcond is not None:
             raise ValueError("supply the reading Jacobian for a refit")
@@ -157,7 +177,7 @@ def measurement_change(
     v = vt[:rank]
     projection = u[:, :rank].T @ d
     shift = v.T @ (projection / s[:rank])
-    residual = norm(d - u[:, :rank] @ projection)
+    residual = _norm(d - u[:, :rank] @ projection)
     details = (*common, rank, s, shift, float(residual))
     if not np.isfinite(shift).all() or not np.isfinite(residual):
         raise ValueError("linearized fit exceeds numerical range")
@@ -168,11 +188,11 @@ def measurement_change(
         raise ValueError("expected one finite target derivative per parameter")
     scale = np.max(abs(g))
     unit = g / scale if scale else g
-    if norm(unit - v.T @ (v @ unit)) > 32 * eps * norm(unit):
+    if _norm(unit - v.T @ (v @ unit)) > 32 * eps * _norm(unit):
         return MeasurementChange(*details, False, None, np.inf)
     change = float(raw + g @ shift)
     influence = u[:, :rank] @ ((v @ g) / s[:rank])
-    uncertainty = float(norm(influence))
+    uncertainty = _norm(influence)
     if not np.isfinite(change) or not np.isfinite(uncertainty):
         raise ValueError("target exceeds numerical range")
     return MeasurementChange(*details, True, change, uncertainty, influence)
@@ -231,7 +251,7 @@ def _comparison(observe, budget, sigma, covariance, target, target_atol, noise_r
             reports.append(report)
         bound = max(abs(r.target_shift) for r in reports)
         if noise_radius is not None:
-            bound += noise_radius * norm(reports[0].influence - reports[1].influence)
+            bound += noise_radius * _norm(reports[0].influence - reports[1].influence)
         return _Gap(reports[0].distance / budget, float(bound / target_atol))
 
     return measure, compare

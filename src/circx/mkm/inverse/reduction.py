@@ -9,7 +9,6 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 import numpy as np
-from scipy.optimize import minimize
 
 from ...measurements import _positive, _real
 from ...uncertainty import physical_uncertainty
@@ -166,14 +165,6 @@ class ReductionResult:
     nominations: tuple[Nomination, ...] = ()
 
 
-def _information(J, C, G):
-    """Factor of the expected Gaussian information, including noise parameters."""
-    W = np.linalg.solve(np.linalg.cholesky(C), np.eye(len(C)))
-    A = np.einsum("ab,nbk->nak", W, J)
-    B = np.einsum("ab,bck,dc->adk", W, G, W)
-    return np.vstack((A.reshape(-1, J.shape[-1]), np.sqrt(len(J) / 2) * B.reshape(-1, J.shape[-1])))
-
-
 def _relative(A, B, rcond):
     _, s, v = np.linalg.svd(A, full_matrices=False)
     if len(s) < A.shape[1] or s[-1] <= s[0] * rcond:
@@ -201,8 +192,7 @@ class _Model:
         rcond,
         maxiter,
         limits,
-        compiled=False,
-        hybrid=False,
+        hybrid=True,
     ):
         self.data = data
         self.shape = data.shape
@@ -228,14 +218,14 @@ class _Model:
             return g, (value, g)
 
         self.sample = jax.jit(jax.jacfwd(sample, has_aux=True))
-        self.terms = jax.jit(jax.jacfwd(gradient, has_aux=True))
+        terms = jax.jit(jax.jacfwd(gradient, has_aux=True))
 
         if hybrid:
             from .hybrid import _hybrid
 
-            self.newton = _hybrid(gradient, self.terms)
+            self.solve = _hybrid(gradient, terms)
         else:
-            self.newton = _compiled.newton(self.terms) if compiled else None
+            self.solve = _compiled.newton(terms)
 
     def evaluate(self, q):
         (J, G), pred = jax.device_get(self.sample(q))
@@ -267,72 +257,24 @@ class _Model:
         # Match the symmetric part used by JAX Cholesky in the likelihood.
         C = (C + C.T) / 2
         G = (G + G.swapaxes(0, 1)) / 2
-        factor = (
-            _information(J, C, G)
-            if self.newton is None
-            else np.asarray(_compiled.information(J, C, G))
-        )
+        factor = np.asarray(_compiled.information(J, C, G))
         if not np.isfinite(factor).all():
             raise ValueError("invalid information factor")
         return y, C, extent, validation, factor
 
     def optimize(self, start, fixed=None):
-        free = np.arange(len(start))
+        mask = np.ones(len(start), dtype=bool)
+        initial = start.copy()
         if fixed is not None:
-            free = free[free != fixed[0]]
-
-        @lru_cache(maxsize=1)
-        def terms(key):
-            q = start.copy()
-            q[free] = key
-            if fixed is not None:
-                q[fixed[0]] = fixed[1]
-            H, (f, g) = jax.device_get(self.terms(q, self.data))
-            if not all(np.isfinite(a).all() for a in (f, g, H)):
-                raise ValueError("invalid likelihood or derivatives")
-            return float(f), g[free], H[np.ix_(free, free)], q
-
-        x = start[free]
-        iterations = 0
-        if self.newton is not None:
-            mask = np.zeros(len(start), dtype=bool)
-            mask[free] = True
-            initial = start.copy()
-            if fixed is not None:
-                initial[fixed[0]] = fixed[1]
-            iterations, q, f, g, H = jax.device_get(
-                self.newton(initial, self.data, mask, self.tol, self.maxiter)
-            )
-            if not np.isfinite(f):
-                raise ValueError("nonstationary fit, invalid likelihood or nonpositive curvature")
-            f, g, H = float(f), g[free], H[np.ix_(free, free)]
-        elif len(free):
-            result = minimize(
-                lambda a: terms(tuple(a))[:2],
-                x,
-                method="trust-exact",
-                jac=True,
-                hess=lambda a: terms(tuple(a))[2],
-                options={"gtol": self.tol, "maxiter": self.maxiter},
-            )
-            iterations, x = result.nit, result.x
-        if self.newton is None:
-            f, g, H, q = terms(tuple(x))
-        # Near a minimum the predicted decrease can round away before the
-        # score passes. Allow one verified correction within the same budget.
-        if (
-            self.newton is None
-            and len(free)
-            and iterations < self.maxiter
-            and np.max(abs(g)) > self.tol
-            and np.linalg.eigvalsh(H)[0] > 0
-        ):
-            delta = np.linalg.solve(H, g)
-            roundoff = 64 * np.finfo(float).eps * max(1.0, abs(f))
-            if g @ delta <= roundoff:
-                trial = terms(tuple(x - delta))
-                if trial[0] <= f + roundoff and np.max(abs(trial[1])) < np.max(abs(g)):
-                    f, g, H, q = trial
+            mask[fixed[0]] = False
+            initial[fixed[0]] = fixed[1]
+        free = np.flatnonzero(mask)
+        iterations, q, f, g, H = jax.device_get(
+            self.solve(initial, self.data, mask, self.tol, self.maxiter)
+        )
+        if not np.isfinite(f):
+            raise ValueError("nonstationary fit, invalid likelihood or nonpositive curvature")
+        f, g, H = float(f), g[free], H[np.ix_(free, free)]
         # A large common residual can erase the entire profile penalty
         # when subtracting two NLLs. Refuse to certify an unresolved contrast.
         if 64 * abs(np.spacing(f)) >= self.loss_budget:
@@ -360,14 +302,13 @@ class _Model:
             if not u.stable.all() or min(u.ranks) < len(q):
                 raise ValueError("unresolved target or unstable rank")
             cov.append(u.covariance)
-        if self.newton is not None:
-            check = jax.device_get(_compiled.target_covariance(H, A, D))
-            for direct, verified in zip(check, cov, strict=True):
-                scale = np.sqrt(np.diag(verified))
-                if not np.isfinite(direct).all() or np.any(
-                    abs(direct - verified) > 1e-7 * np.outer(scale, scale)
-                ):
-                    raise ValueError("inconsistent compiled target covariance")
+        check = jax.device_get(_compiled.target_covariance(H, A, D))
+        for direct, verified in zip(check, cov, strict=True):
+            scale = np.sqrt(np.diag(verified))
+            if not np.isfinite(direct).all() or np.any(
+                abs(direct - verified) > 1e-7 * np.outer(scale, scale)
+            ):
+                raise ValueError("inconsistent compiled target covariance")
         inv = np.linalg.inv(H)
         if anchors is None:
             c = 1.95996398454
@@ -492,11 +433,10 @@ def fit_partitions(
     With batch=True, data and initial have a leading experiment axis. Supply
     one immutable model, design, calibration and objective for the entire call.
     Fit results are independent, returned as a tuple. Compiled functions live
-    only for this call. With compiled=True, use local positive-curvature Newton
-    steps, JIT information checks and batched speed probes. Nonstationary
-    solutions fail closed. The default optimizer is SciPy trust-exact.
-    Set optimizer="hybrid" for a JAX Optax L-BFGS warm start followed by
-    the same compiled Newton checks. It requires the hybrid optional extra.
+    only for this call. Both optimizers run in JAX. By default, Optax
+    L-BFGS precedes damped Newton. Use optimizer="newton" to skip the warm
+    start. For compatibility compiled=True selects Newton when optimizer
+    is omitted. Nonstationary fits or nonpositive final curvature fail.
     Optionally supply precision(data, reference, fits, species, reactions).
     It must return a PrecisionBudget for each joint proposal. Both fit tuples
     follow grids in order. Reference always denotes the original finite fits.
@@ -509,11 +449,10 @@ def fit_partitions(
         raise ValueError("batch and compiled must be booleans")
     if type(screen) is not bool:
         raise ValueError("screen must be a boolean")
-    if optimizer not in (None, "scipy", "newton", "hybrid"):
-        raise ValueError("expected scipy, newton or hybrid optimizer")
-    if compiled and optimizer == "scipy":
-        raise ValueError("compiled=True requires a JAX optimizer")
-    compiled = compiled or optimizer in ("newton", "hybrid")
+    if optimizer is None:
+        optimizer = "newton" if compiled else "hybrid"
+    if optimizer not in ("newton", "hybrid"):
+        raise ValueError("expected a JAX optimizer, 'newton' or 'hybrid'")
     obs = _real(data, "data")
     start = _real(initial, "initial")
     if batch:
@@ -604,7 +543,6 @@ def fit_partitions(
                 rcond,
                 maxiter,
                 limits,
-                compiled,
                 optimizer == "hybrid",
             )
             for g in grids
@@ -612,7 +550,7 @@ def fit_partitions(
 
     kernels = ()
     if auto:
-        kernels = tuple(build._kernels(g, batched=compiled) for g in grids)
+        kernels = tuple(build._kernels(g, batched=True) for g in grids)
         if any(not np.array_equal(k[0][[0, -1]], kernels[-1][0][[0, -1]]) for k in kernels):
             raise ValueError("automatic discovery requires a common time interval")
 
@@ -635,7 +573,6 @@ def fit_partitions(
             rcond,
             screen,
             kernels,
-            compiled,
             precision,
         )
 
@@ -656,7 +593,6 @@ def _search(
     rcond,
     screen,
     kernels,
-    compiled,
     precision,
 ):
     auto = bool(kernels)
@@ -674,7 +610,7 @@ def _search(
 
     nominations = ()
     if auto:
-        nominations = build._nominate(kernels, base, offsets, full, limits, batched=compiled)
+        nominations = build._nominate(kernels, base, offsets, full, limits, batched=True)
         options = [record.candidate for record in nominations if not record.failures]
     species, reactions, current = (), (), base
     history = []
@@ -725,7 +661,7 @@ def _search(
                         # Recheck the finite mechanism at the updated joint fit.
                         chosen = {("PSSH", j) for j in s} | {("QE", j) for j in r}
                         records = build._nominate(
-                            kernels, fits, offsets, full, limits, batched=compiled
+                            kernels, fits, offsets, full, limits, batched=True
                         )
                         rechecked = tuple(x for x in records if x.candidate in chosen)
                         failed = tuple(
