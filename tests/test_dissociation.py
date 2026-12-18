@@ -101,9 +101,7 @@ def test_explicit_scheme_and_data_contract():
         compile_axial_integrator(*fixture.configuration(), scheme="inventory")
 
 
-@pytest.mark.parametrize("stencil", ["upwind1", "centred", "upwind2"])
-def test_clean_and_prefilled_switch(stencil):
-    """Five-step synthetic switch from issue #5 with fast product readsorption."""
+def switch_configuration(stencil):
     m, bed, grid, ops = fixture.configuration(activity_basis="mole_fraction")
     m.gas = ("CO", "O2", "CO2")
     m.adsorbates = ("CO*", "O2*", "O*", "CO2*")
@@ -135,6 +133,14 @@ def test_clean_and_prefilled_switch(stencil):
                inert_feed_fraction=.73, injector_species="CO", injector_fraction=.5,
                dispersion=(8.69545416e-5, 1.13113184e-4, 6.86836174e-5),
                P_half=np.zeros((3, 10, 10)), q_half=np.zeros((3, 10)), gradient=np.zeros((10, 11)))
+    return m, bed, grid, ops
+
+
+@pytest.mark.parametrize("stencil", ["upwind1", "centred", "upwind2"])
+def test_clean_and_prefilled_switch(stencil):
+    """Five-step synthetic switch from issue #5 with fast product readsorption."""
+    m, bed, grid, ops = switch_configuration(stencil)
+    total = ops["concentration_total"]
     solve, _ = compile_axial_integrator(m, bed, grid, ops, rate_basis="per-site")
     assert solve.contract["transport"] == "smooth_" + stencil
     inlet = jnp.zeros((200, 3)).at[:, 1].set(.18 * total).at[100:, 0].set(.045 * total)
@@ -151,3 +157,21 @@ def test_clean_and_prefilled_switch(stencil):
             np.testing.assert_array_equal(surface[0], theta)
             assert gas[99, -1, 0] == 0 and gas[-1, -1, 0] > 0
             assert gas[1, 0, 1] > 0 and surface[1, 0, 2] > 0
+
+
+def test_zero_coverage_roundoff_in_newton_proposal():
+    from circx.mkm.reactors._dissociation import _coverage_seed
+
+    # At (0, 1) the full Newton proposal is (-eps, 2). Damping alone
+    # cannot reach the exact nonnegative root (0, 2).
+    eps = jnp.finfo(jnp.float64).eps
+
+    def solve(offset):
+        def residual(x):
+            return jnp.array([x[0] - eps * (x[1] - 2)**2 + offset, x[1] - 2])
+
+        return _coverage_seed(residual, jnp.array([0., 1.]), jnp.full(2, 1e-12), 1, 40)
+
+    valid, invalid = jax.jit(jax.vmap(solve))(jnp.array([0., 1e-4]))
+    np.testing.assert_array_equal(valid, [0., 2.])
+    assert jnp.isnan(invalid).all()

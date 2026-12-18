@@ -8,6 +8,12 @@ from importlib import import_module
 from ._version import __version__
 
 _EXPORTS = {
+    "KineticDiscovery": (".mkm.inverse.discovery", "KineticDiscovery"),
+    "fit_partitions": (".mkm.inverse.reduction", "fit_partitions"),
+    "PartitionPrediction": (".mkm.inverse.reduction", "PartitionPrediction"),
+    "PrecisionBudget": (".mkm.inverse.reduction", "PrecisionBudget"),
+    "ReductionLimits": (".mkm.inverse.reduction", "ReductionLimits"),
+    "physical_uncertainty": (".uncertainty", "physical_uncertainty"),
     "exposure_weights": (".measurements", "exposure_weights"),
     "measurement_change": (".measurements", "measurement_change"),
     "refine_measurements": (".measurements", "refine_measurements"),

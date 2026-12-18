@@ -159,3 +159,22 @@ The bundled [five-step axial model](https://github.com/TransientCatalysis/tcat-d
 Run `python -m examples.tcat.adaptive` to compare limited upwind2 and MUSCL
 on the 11-node synthetic switch. This forward example varies the maximum
 transport substep while holding the coupled time interval fixed.
+
+## Keep all five steps kinetic
+
+With the same environment, run `python -m examples.tcat.finite`. This
+synthetic pulse uses the original ten packed rate slots. Multiplying both
+directions of the third step by ten preserves its equilibrium ratio. The
+change in oxygen coverage at the first interior node measures the transient
+response to that speed. The script also prints its derivative with respect
+to log speed on a fixed transport schedule.
+
+For a parsed single-site mass-action mechanism with an empty equilibrium
+set, pass `chemistry="finite", scheme="inventory"` to
+`circx.mkm.reactors.tcat_declared.compile_axial_integrator`. Supply the
+complete rate vector including any dependent reverse rates. Each step may
+exchange gas on at most one side. The mirrored outlet and per-species
+dispersion are required. The inlet gas is prescribed. Interior gas and
+coverages satisfy the coupled backward Euler equations. A failed step rejects
+the trajectory. Check startup resolution, then refine space and time
+separately before interpreting a fit.

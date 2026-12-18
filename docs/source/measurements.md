@@ -247,3 +247,293 @@ includes a negative control where the extent passes while a sensitivity
 still misses the reference accuracy. These empirical criteria depend on
 the experiment, parameter point and calibration. Recheck them as the fit
 moves. Keep the chosen model and schedules fixed during differentiation.
+
+## Physical uncertainty after a fit
+
+Use `circx.physical_uncertainty` at a stationary interior fit. Supply the
+Jacobian of the requested physical quantities with respect to **all**
+scaled coordinates. Include nuisance columns even if a target has zero
+direct dependence on a calibration parameter.
+
+For example, let the fit coordinates be $H/(RT_0)$ and
+$S/R-H/(RT_0)$. The following local calculation uses independent log-rate
+observations with standard deviation 0.1. It reports $H$ in kJ per mole,
+$S$ in joules per mole per kelvin and $G(T_0)$ in kJ per mole.
+
+```python
+import numpy as np
+import circx as cx
+
+T = np.array([350., 410., 480.])
+D = 8.314 * np.array([[.410, 0.], [1., 1.]])
+targets = np.array([[1., 0.], [0., 1.], [1., -.410]]) @ D
+W = np.column_stack((1 - 410 / T, np.ones_like(T))) / .1
+u = cx.physical_uncertainty(
+    W, targets, method="whitened_jacobian", score=np.zeros(2), rcond=1e-7
+)
+print(u.rank, u.stable, u.covariance)
+```
+
+At 410 K alone, only the third target is locally estimable. A target's
+`leakage` is the fraction of its gradient outside the retained space.
+`estimable` uses the requested cutoff. `stable` also requires estimability
+a decade above and below it. Inspect `ranks`, `cutoffs` and `spectrum`.
+Unresolved variances are infinite and their cross covariances are undefined.
+
+Use `method="observed"` for the Hessian of the negative log likelihood,
+`"expected"` for expected Fisher information or `"gauss_newton"` for
+a Gauss–Newton matrix. The cutoff acts on singular values, or equivalently
+its square acts on information eigenvalues. Prefer a whitened Jacobian
+when available. Pass the gradient of the loss as `score`. For a mean
+loss, pass `count` equal to the averaging divisor to restore the summed
+score and information. Active bounds, nonstationarity and negative
+curvature invalidate this interior approximation. Use profiles to check
+nonlinear or weak directions.
+
+A small raw score can coincide with an almost flat objective. In addition
+to checking the largest absolute score component, the routine checks the
+norm of the summed score in the retained information directions, dividing
+each component by the corresponding singular value. For full positive
+observed curvature this is the Newton decrement
+$\sqrt{g^\mathsf{T}H^{-1}g}$. Both checks use `score_tol`. A unit change
+can affect the raw score. A pass is local and can occur in a different
+basin. Check multiple starts and the likelihood away from the optimum.
+
+Numerical rank excludes singular values at or below
+$8\epsilon\max(m,n)s_{\max}$ for a whitened matrix of shape $m$ by $n$.
+For a supplied information matrix the analogous floor applies to its
+eigenvalues before taking square roots. Here $\epsilon$ is float64 machine
+precision. Target leakage below `null_tol` is treated as negligible.
+Inspect the leakage and vary the parameter scales near this threshold.
+An exact nonzero component along a null direction precludes a finite
+linearized variance even if the numerical test misses it.
+
+## Which kinetic steps can be simplified during fitting?
+
+Run `python examples/inverse_reduction.py` from a checkout with the
+matching package installed. A transient feed drives a reversible uptake
+followed by conversion through an intermediate. An independent matrix
+solve generates six paired readings. Two later times test predictions.
+The full fit estimates a conversion frequency and a detector gain.
+The example asks which species can use pseudo-steady state (PSSH) and
+which reversible reactions can use quasi-equilibrium (QE).
+
+### Automatic discovery for one well-mixed cell
+
+Pass a `circx.KineticDiscovery` instance as the first argument to
+`fit_partitions` and omit both candidate lists. Supply a constant
+species-by-reaction matrix $M$, directional rates $f,r$, initial state
+in float64, time nodes, solver settings and an observation function.
+Use the same physical units for the integration grid and `horizon`,
+the shortest experimental or forcing time you want to protect.
+The example uses 0.25 s. The two dimensionless cutoffs below are
+experiment-specific screening choices.
+
+For net rates $v=f-r$, additive transport $u$ and $F=Mv+u$, the full
+finite fit generates two families of proposals.
+
+| Proposal | Absolute imbalance relative to total traffic | Relaxations within horizon $H$ |
+| --- | --- | --- |
+| PSSH for species $i$ | $\lvert F_i\rvert/(\sum_j\lvert M_{ij}\rvert(f_j+r_j)+\lvert u_i\rvert)$ | $-H\,\partial F_i/\partial y_i$ |
+| QE for pair $j$ | $\lvert v_j\rvert/(f_j+r_j)$ | $-H\,\nabla_y v_j\cdot M_{:j}$ |
+
+The example requires imbalance at most 0.1 and at least 10 local
+relaxations on both grids at the finite optimum, profile points and
+specified offsets. These scalar derivatives screen individual coordinates.
+Coupled eigenmodes can behave differently. The code checks the undivided
+inequality at each node, requires positive integrated traffic and excludes
+one-way pairs. A separate short first step tests startup. If a transient
+includes later switches, resolve those switches explicitly in `times(grid)`.
+
+For an empty intermediate with constant loss coefficient $k$, a positive
+input $v$ during the first backward Euler step gives $z=h(v-kz)$.
+Its relative imbalance is $1/(1+2kh)$. A long step can conceal startup.
+The extra step uses at most 0.05 divided by the largest sampled absolute
+local decay rate when positive. The file
+`benchmarks/verification/extent_reduction/Discovery.lean` proves the scalar
+identity and the sampled integral bound. These proofs assume exact
+arithmetic and do not certify floating-point solves or gaps between nodes.
+
+The next check accelerates both rates of a reversible pair together
+at fixed equilibrium constant, or shrinks one species storage coefficient
+by factors of 2 and 10. Changes in readings and validation predictions
+must stay within the stated budgets at the same fitted parameters.
+These are conservative stress tests. A failed test does not prove
+that no compensating fit exists.
+
+Inspect `result.nominations` for every candidate, its metrics and vetoes.
+Passing proposals enter the same joint DAE refits as manual choices.
+PSSH removes storage from selected balances. QE imposes equal directional
+rates while preserving the slow inventories. After each successful refit
+the algorithm repeats the finite checks at the new fit and records
+the selected rows in `trial.rechecked`. An empty result keeps all rates.
+
+| Synthetic preparation | Decision on the same 256 and 512 step grids |
+| --- | --- |
+| Empty cell | Keep all finite rates. Startup imbalance reaches 92.6% for I and 94.3% for A ⇌ B. |
+| A, B and I prepared consistently at the initial frequency | Use PSSH for I and QE for A ⇌ B. Shrinking B storage changes a validation reading by over six noise units. |
+
+The prepared experiment starts at a known frequency of 1.4 per second
+and ramps to the fitted value over 0.25 s. In the empty experiment the
+fitted frequency applies from the start. Both use synthetic data.
+
+### Fitting and manual proposals
+
+`circx.fit_partitions` runs outside JIT and compiles the observation,
+likelihood and derivatives for each fixed grid and partition. Enable
+JAX float64. Supply the following arguments.
+
+- `build(grid, species, reactions)` returns a differentiable function of
+  the unconstrained fit coordinates. Empty index tuples select the full
+  mechanism. For `chemical_dae`, pass the tuples as `pssh_species` and
+  `equilibrium_reactions`. Only nominate reversible columns and use
+  consistent initial conditions.
+- The function returns `circx.PartitionPrediction` with a matrix of predicted
+  readings shaped like the data, a shared positive definite channel
+  covariance, cumulative net extents, a second matrix of validation
+  predictions and a scalar Boolean success flag. Rows are independent.
+  Use common physical times, input histories, channel order and extent
+  units across grids. Include the solver and physical balance checks in
+  the flag. For a QE flux, recover the net extent from the balances.
+- Supply a starting vector, a differentiable vector of physical targets,
+  and the fit-coordinate indices to profile. Optional `offsets` are vectors
+  added to the finite optimum to test nearby parameters.
+- Use `grids=[(1, 256), (1, 512)]` for a mixed cell, for example. For an
+  axial problem use separate spatial and temporal comparisons such as
+  `[(41, 512), (81, 256), (81, 512)]`. The final pair is the reference.
+  A failing full fit or inadequate reference grid raises an error.
+- Specify each `circx.ReductionLimits` value for the experiment.
+
+| Limit | Maximum allowed change |
+| --- | --- |
+| sensitivity | Relative change of the expected information factor in any parameter direction |
+| readings, validation | Largest per-row distance after whitening with the reference covariance |
+| extent | Absolute difference in cumulative net extent, in the supplied units |
+| target | Absolute shift of a physical target in reference local standard errors |
+| noise | Largest absolute relative change of the channel variance in any linear combination, relative to the reference. Defaults to the covariance limit |
+| covariance | Entrywise target covariance change divided by the two reference standard deviations, for observed and expected information |
+| likelihood | Absolute change in twice the summed negative log likelihood |
+| profile | Change in twice the conditional loss penalty at any reference anchor |
+
+For reference and candidate sensitivity factors $A$ and $B$, the
+sensitivity check computes the largest ratio
+$\lVert(B-A)v\rVert_2/\lVert Av\rVert_2$ over nonzero directions $v$.
+It includes derivatives of the fitted covariance. The reference must
+have full stable column rank for this search. QE can preserve an
+equilibrium ratio while eliminating sensitivity to the exchange speed.
+
+The search tests PSSH first, in index order for automatic discovery or in supplied order for manual proposals. A
+failed preliminary screen skips the refit. Use `screen=False` to attempt
+refits even for over-budget DAE trials. This leaves the kinetic checks in place.
+Each surviving trial starts from the latest accepted fit. Inspect
+`result.trials` for its proposal, attempted refits, changes and failures.
+
+Every grid and partition uses the same profile points. These fix one
+coordinate at the finest full optimum plus or minus 1.96 local standard
+errors and refit the others. Automatic discovery also checks both interior
+points at one local standard error. These checks do not give confidence limits. Both unrestricted and
+conditional fits must pass the score and decrement checks on their free
+coordinates. The solver rejects losses whose floating-point spacing times
+64 reaches the smaller likelihood or profile budget. This guard catches
+severe cancellation. It cannot bound all likelihood evaluation errors.
+
+Each candidate faces three comparisons.
+
+1. Compare it with the original finite model on each grid.
+2. Compare its coarser results with its fine fit (`grid_`).
+3. Compare its coarser results directly with the finest full fit
+   (`combined_`). This catches grid and reduction errors that add up.
+
+The last two comparisons check the signals at the reference parameters
+and their supplied offsets, then compare refitted predictions, physical
+targets, covariance, likelihood and profile penalties. The initial full
+model must itself pass refinement. For manual proposals in the empty cell
+(`run(automatic=False)`), the 128 and 256 step
+fits disagree by 0.525 in profile penalty, exceeding the 0.5 limit. With
+256 and 512 steps the intermediate PSSH and reversible QE pass together.
+Changing the slower species to PSSH fails the signal and extent limits.
+
+Pass the selected index tuples to `chemical_dae`. Validation predictions
+enter selection, so reserve separate data for an independent final test.
+This greedy local search does not establish global identifiability or
+coverage of intervals after selection.
+
+### Repeated fits with one experiment
+
+For a fixed, pure model and observation operator, stack independent datasets
+and starting vectors along a new leading axis. With the example installed
+and the checkout on the import path, run the following from its root.
+
+```python
+import numpy as np
+import circx as cx
+from examples.inverse_reduction import inputs
+
+settings = inputs(automatic=True, prefill=True)
+y = settings.pop("data")
+x = settings.pop("initial")
+fits = cx.fit_partitions(**settings, data=np.stack([y, y * [1.003, 1]]),
+                         initial=np.stack([x, x]), batch=True, compiled=True)
+```
+
+Each fit starts from its own supplied vector and repeats the full finite fit,
+screening, grid checks and candidate refits. Compilations are shared within
+this call only. The returned tuple preserves the dataset order. A failure of
+any full reference stops the batch. A failed candidate stays in the trial log.
+Use a separate call for different times, channel layouts, calibration models,
+target definitions, grid families or solver settings. Keep all callback
+dependencies immutable for the entire call. Do not use stateful callbacks.
+
+The default SciPy trust-region solver also supports batches. The optional
+compiled optimizer uses damped Newton steps and requires positive curvature
+in the free coordinates. It can reject starting points that the default method
+can handle. It counts rejected steps against the iteration limit. The host
+rechecks stationarity, numerical rank and physical covariance. The compiled
+covariance calculation provides an independent full-rank cross-check.
+Speed probes at two and ten times the original scale run together. Candidate
+selection and the final decisions remain on the host. Compilation can cost
+more than it saves for a single fit. These checks apply to the supplied
+experiments and sampled profiles only.
+
+### Protecting physical target precision
+
+Pass a callback as `precision=` to `fit_partitions` to veto a joint reduction
+before it can become the next parent. For each physical target, let $W$ be
+the required interval half-width, $F$ and $R$ the calibrated simultaneous
+half-widths for the original and reduced fits, and $N$ a separate numerical
+error bound. The available margin is
+
+$$
+B = W - \max(F,R) - N.
+$$
+
+CircX requires $B>0$ and $\max(|C|,|D|)\le B$. Supply $C$, the shift or a
+bound on the shift at common parameters. CircX computes $D$ from the reduced
+and original fine-grid targets after refitting. Both shifts must refer to
+the same finite baseline. Charge independent additive errors separately
+in $N$. Use `strict=True` to exclude equality. The comparison uses the exact
+values of the supplied binary numbers. Both shifts and the remaining margin
+are recorded in `trial.precision`. Failed evidence is recorded in
+`trial.failures` and the previous accepted partition is retained.
+
+For example, suppose a single log-rate target has an independently established
+precision requirement of 0.5 decades. The following illustrative bounds leave
+0.125 decades for each shift.
+
+```python
+def precision(data, reference, fits, species, reactions):
+    return cx.PrecisionBudget(
+        requested=[0.5], full_half=[0.25], reduced_half=[0.3125],
+        numerical=[0.0625], common=[0.10], estimable=[True],
+        calibrated=True, simultaneous=True, strict=True,
+    )
+```
+
+Use one entry per target in the order returned by `targets`. The callback
+receives the current observation matrix, original and proposed fits in grid
+order, and both proposed index tuples. Compute bounds for the actual data,
+design and joint proposal, including nuisance parameters and any model
+selection effects. Return `None` when evidence is unavailable. The flags are
+caller attestations. CircX cannot establish simultaneous coverage from a
+local Hessian alone. Omitting the callback leaves the ordinary comparison
+limits in force without a physical precision claim.

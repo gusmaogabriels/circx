@@ -1,4 +1,4 @@
-"""Experimental TCAT axial-call adapter for supported declared-QE mechanisms.
+"""Experimental TCAT axial-call adapter for declared mass-action mechanisms.
 
 Supported surface dissociations use limited transport and finite interior gas
 inventories. Other declarations retain the prescribed-gas CN split. An explicit
@@ -9,7 +9,7 @@ derived-slot construction. No upstream module or file is replaced.
 """
 from copy import deepcopy
 from fractions import Fraction
-from math import ceil, isfinite
+from math import ceil, frexp, isfinite, ldexp
 from numbers import Integral
 
 import jax
@@ -36,7 +36,7 @@ def _rank(rows):
     return rank
 
 
-def _structure(mech):
+def _structure(mech, *, finite=False):
     """Validate the parsed declaration before reading any numerical slot."""
     gas, ads = tuple(mech.gas), tuple(mech.adsorbates)
     steps = deepcopy(tuple(mech.steps))
@@ -93,7 +93,14 @@ def _structure(mech):
             elif step['reverse_index'] is not None or kind is not None:
                 raise ValueError('irreversible kinetic step cannot have reverse/closure slots')
             kinetic.append(position)
-    if not equilibrium:
+    if finite:
+        if getattr(mech, 'multisite', None) is not None:
+            raise ValueError('finite chemistry requires a single site type')
+        if equilibrium or not kinetic:
+            raise ValueError('finite chemistry requires kinetic steps and no QE rows')
+        if any(s['gas_reactant'] is not None and s['gas_product'] is not None for s in steps):
+            raise ValueError('finite inventory requires diagonal gas exchange')
+    elif not equilibrium:
         raise ValueError('this adapter requires at least one declared QE row; use the kinetic compiler otherwise')
     if tuple(mech.equilibrated_steps) != tuple(equilibrium):
         raise ValueError('parsed equilibrium positions disagree with declarations')
@@ -153,6 +160,10 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     include the supplied initial row. Node0 carries catalyst but is a gas
     reservoir, so its computed exchange is not an inventory update.
 
+    Use chemistry='finite' for a fully kinetic mass-action declaration with
+    diagonal gas exchange. This requires the inventory path and an empty QE
+    set. All forward and reverse slots remain live, including derived slots.
+
     The default chooses limited RK2 transport and finite gas exchange for
     a single surface dissociation with diagonal gas exchange, mirrored outlet
     and dispersion data. Request scheme='inventory' to require this path.
@@ -166,7 +177,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     reject the entire trajectory with NaNs and an infinite residual. Refine
     time and space separately to assess trajectory and gradient accuracy.
     """
-    if chemistry not in ('equilibrium', 'denominator-qss', 'lump', 'vanish'):
+    if chemistry not in ('finite', 'equilibrium', 'denominator-qss', 'lump', 'vanish'):
         raise ValueError('unknown declared chemistry mode: ' + str(chemistry))
     scaled = None
     qss_program = None
@@ -190,7 +201,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         matrices = (description['gas_stoichiometry'], description['surface_stoichiometry'],
                     [[] for _ in gas], [[] for _ in ads])
     else:
-        gas, ads, steps, kinetic, equilibrium, matrices, slots = _structure(mech)
+        gas, ads, steps, kinetic, equilibrium, matrices, slots = _structure(mech, finite=chemistry == 'finite')
     ng, ns, ne = len(gas), len(ads), len(equilibrium)
     n = grid.n_nodes
     if isinstance(n, bool) or not isinstance(n, Integral) or n < 3:
@@ -222,9 +233,13 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         raise ValueError('transport matrix shapes disagree with the declared grid/species')
     if any(jnp.issubdtype(a.dtype, jnp.complexfloating) for a in (P, q, G)):
         raise TypeError('transport operators must be real')
-    from ._dissociation import build_dissociation_node, dissociation
+    from ._dissociation import _free_sites, _within_sites, build_dissociation_node, dissociation
     pivot = dissociation(steps, equilibrium) if node_factory is None else None
-    eligible = (pivot is not None and grid.outlet == 'psu' and 'dispersion' in operators)
+    kinetic_only = chemistry == 'finite'
+    eligible = ((pivot is not None or kinetic_only) and grid.outlet == 'psu'
+                and 'dispersion' in operators)
+    if kinetic_only and (node_factory is not None or scheme == 'cn' or not eligible):
+        raise ValueError('finite chemistry requires built-in inventory, mirrored outlet and dispersion')
     if scheme not in ('auto', 'inventory', 'cn'):
         raise ValueError('unknown integration scheme')
     if scheme == 'inventory' and not eligible:
@@ -270,7 +285,9 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         value = jnp.asarray(1., theta.dtype)
         for index, power in step[side].items():
             value = value * theta[index] ** power
-        value = value * (1.0-jnp.sum(theta)) ** step[sites]
+        if step[sites]:
+            vacancy = _free_sites(theta) if kinetic_only else 1.0 - jnp.sum(theta)
+            value = value * vacancy ** step[sites]
         if step[gas_side] is not None:
             value = value * y[gas_index[step[gas_side]]]
         return value
@@ -309,8 +326,9 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         site_limit = 1.0
         if scaled is not None and None in scaled[2]:
             site_limit += 8 * jnp.finfo(theta.dtype).eps
+        within_sites = _within_sites(theta) if kinetic_only else jnp.sum(theta) <= site_limit
         valid = (field_valid(C) & jnp.all(jnp.isfinite(theta)) & jnp.all(theta >= 0)
-                & (jnp.sum(theta) <= site_limit) & jnp.all(jnp.isfinite(k)) & jnp.all(k >= 0)
+                & within_sites & jnp.all(jnp.isfinite(k)) & jnp.all(k >= 0)
                 & (jnp.all(k[jnp.asarray([steps[i]['equilibrium_index'] for i in equilibrium], dtype=jnp.int32)] > 0)))
         if qss_program is not None:
             valid = valid & qss_program.evaluate(theta, activity(C), k)['valid']
@@ -355,8 +373,20 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         initialization='preserve', iterations=iterations)
     if inventory:
         from circx.core.integration.adaptive_transport import replay_transport
-        node = build_dissociation_node(pivot, exchange, **options, gas_mode='prescribed')
-        finite = build_dissociation_node(pivot, exchange, **options, gas_mode='finite')
+        if kinetic_only:
+            from ._finite_inventory import build_kinetic_node
+            # Gas balance and unknown share concentration units. Coverage is
+            # already dimensionless. A binary reference keeps conversions
+            # exact in the normal range. The original residual certifies each step.
+            reference = ldexp(1., frexp(float(total))[1] - 1)
+            if reference != 1.:
+                scale = (reference,) * ng + (1.,) * ns
+                options.update(state_scales=scale, row_scales=scale)
+            builder, declaration = build_kinetic_node, steps
+        else:
+            builder, declaration = build_dissociation_node, pivot
+        node = builder(declaration, exchange, **options, gas_mode='prescribed')
+        finite = builder(declaration, exchange, **options, gas_mode='finite')
         co = dt * speed / (2 * bed.void_fraction * dz)
         fo = jnp.asarray(operators['dispersion']) * (dt / (2 * dz**2))
         if (fo.shape != (ng,) or jnp.iscomplexobj(fo) or not isfinite(co)
@@ -547,5 +577,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         integrate.contract.update(operator='rk2-finite-qe-be-rk2', gas_mode='finite-interior',
                                   node_root_route='dissociation', transport=stencil,
                                   transport_substeps=count)
+        if kinetic_only:
+            integrate.contract.update(operator='rk2-finite-be-rk2', node_root_route='kinetic')
         integrate.finite_node = finite
     return integrate, outlet
