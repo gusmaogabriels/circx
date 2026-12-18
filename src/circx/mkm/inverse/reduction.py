@@ -192,7 +192,18 @@ def _decrement(H, g):
 
 
 class _Model:
-    def __init__(self, predict, data, targets, score_tol, rcond, maxiter, limits, compiled=False):
+    def __init__(
+        self,
+        predict,
+        data,
+        targets,
+        score_tol,
+        rcond,
+        maxiter,
+        limits,
+        compiled=False,
+        hybrid=False,
+    ):
         self.data = data
         self.shape = data.shape
         self.tol, self.cut, self.maxiter = score_tol, rcond, maxiter
@@ -219,7 +230,12 @@ class _Model:
         self.sample = jax.jit(jax.jacfwd(sample, has_aux=True))
         self.terms = jax.jit(jax.jacfwd(gradient, has_aux=True))
 
-        self.newton = _compiled.newton(self.terms) if compiled else None
+        if hybrid:
+            from .hybrid import _hybrid
+
+            self.newton = _hybrid(gradient, self.terms)
+        else:
+            self.newton = _compiled.newton(self.terms) if compiled else None
 
     def evaluate(self, q):
         (J, G), pred = jax.device_get(self.sample(q))
@@ -462,10 +478,11 @@ def fit_partitions(
     compiled=False,
     batch=False,
     precision=None,
+    optimizer=None,
 ):
     """Greedily test joint QE and PSSH partitions against the original MLE.
 
-    Pass KineticDiscovery for automatic single-cell proposals. Otherwise
+    Pass KineticDiscovery or SpatialDiscovery for automatic proposals. Otherwise
     build(grid, species, reactions) returns a JAX function of the scaled
     parameter vector yielding PartitionPrediction. Provide coarser grids
     followed by a fine (cells, steps) pair, varying one resolution at a time.
@@ -478,6 +495,8 @@ def fit_partitions(
     only for this call. With compiled=True, use local positive-curvature Newton
     steps, JIT information checks and batched speed probes. Nonstationary
     solutions fail closed. The default optimizer is SciPy trust-exact.
+    Set optimizer="hybrid" for a JAX Optax L-BFGS warm start followed by
+    the same compiled Newton checks. It requires the hybrid optional extra.
     Optionally supply precision(data, reference, fits, species, reactions).
     It must return a PrecisionBudget for each joint proposal. Both fit tuples
     follow grids in order. Reference always denotes the original finite fits.
@@ -490,6 +509,11 @@ def fit_partitions(
         raise ValueError("batch and compiled must be booleans")
     if type(screen) is not bool:
         raise ValueError("screen must be a boolean")
+    if optimizer not in (None, "scipy", "newton", "hybrid"):
+        raise ValueError("expected scipy, newton or hybrid optimizer")
+    if compiled and optimizer == "scipy":
+        raise ValueError("compiled=True requires a JAX optimizer")
+    compiled = compiled or optimizer in ("newton", "hybrid")
     obs = _real(data, "data")
     start = _real(initial, "initial")
     if batch:
@@ -557,8 +581,13 @@ def fit_partitions(
         ("QE", i) for i in indices(equilibrium_reactions)
     ]
     auto = isinstance(build, KineticDiscovery)
-    if auto and (options or nx != 1):
-        raise ValueError("automatic discovery requires one cell and no manual nominations")
+    if auto and options:
+        raise ValueError("automatic discovery requires no manual nominations")
+    if auto and nx != 1:
+        from .discovery import SpatialDiscovery
+
+        if not isinstance(build, SpatialDiscovery):
+            raise ValueError("automatic discovery requires one cell unless using SpatialDiscovery")
     if not auto and not options:
         raise ValueError("no candidate indices")
     transform = jax.jit(lambda q: (targets(q), jax.jacfwd(targets)(q)))
@@ -567,7 +596,17 @@ def fit_partitions(
     @lru_cache(maxsize=None)
     def templates(s, r):
         return tuple(
-            _Model(build(g, s, r), obs, transform, score_tol, rcond, maxiter, limits, compiled)
+            _Model(
+                build(g, s, r),
+                obs,
+                transform,
+                score_tol,
+                rcond,
+                maxiter,
+                limits,
+                compiled,
+                optimizer == "hybrid",
+            )
             for g in grids
         )
 

@@ -537,3 +537,10 @@ selection effects. Return `None` when evidence is unavailable. The flags are
 caller attestations. CircX cannot establish simultaneous coverage from a
 local Hessian alone. Omitting the callback leaves the ordinary comparison
 limits in force without a physical precision claim.
+
+## Additional inverse methods
+
+- [Hybrid Optax and Newton fits](hybrid.md) explains the optional warm start and differentiation of a stationary solution.
+- [Spatial discovery](spatial_discovery.md) checks a proposed constraint in every reactor cell.
+- [Simultaneous precision](precision_provider.md) computes statistical widths for calibrated affine Gaussian fits.
+- [Exact lumping](lumping.md) combines indistinguishable species in closed first-order networks.

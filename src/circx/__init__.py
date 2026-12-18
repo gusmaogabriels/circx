@@ -8,6 +8,10 @@ from importlib import import_module
 from ._version import __version__
 
 _EXPORTS = {
+    "SpatialDiscovery": (".mkm.inverse.discovery", "SpatialDiscovery"),
+    "GaussianPrecision": (".mkm.inverse.budgets", "GaussianPrecision"),
+    "lump_unimolecular": (".mkm.inverse.lumping", "lump_unimolecular"),
+    "hybrid_minimizer": (".mkm.inverse.hybrid", "hybrid_minimizer"),
     "KineticDiscovery": (".mkm.inverse.discovery", "KineticDiscovery"),
     "fit_partitions": (".mkm.inverse.reduction", "fit_partitions"),
     "PartitionPrediction": (".mkm.inverse.reduction", "PartitionPrediction"),
