@@ -9,7 +9,7 @@ derived-slot construction. No upstream module or file is replaced.
 """
 from copy import deepcopy
 from fractions import Fraction
-from math import ceil, isfinite
+from math import ceil, frexp, isfinite, ldexp
 from numbers import Integral
 
 import jax
@@ -375,6 +375,13 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         from circx.core.integration.adaptive_transport import replay_transport
         if kinetic_only:
             from ._finite_inventory import build_kinetic_node
+            # Gas balance and unknown share concentration units. Coverage is
+            # already dimensionless. A binary reference keeps conversions
+            # exact in the normal range. The original residual certifies each step.
+            reference = ldexp(1., frexp(float(total))[1] - 1)
+            if reference != 1.:
+                scale = (reference,) * ng + (1.,) * ns
+                options.update(state_scales=scale, row_scales=scale)
             builder, declaration = build_kinetic_node, steps
         else:
             builder, declaration = build_dissociation_node, pivot

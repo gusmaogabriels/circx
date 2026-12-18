@@ -9,41 +9,52 @@ jax.config.update("jax_enable_x64", True)
 M = np.array([[-1.0, 0.0, 0.0], [1.0, -1.0, 0.0], [0.0, 1.0, -1.0], [0.0, 0.0, 1.0]])
 
 
-def build(grid, species, reactions):
-    _, n = grid
-    times = jnp.linspace(0.0, 2.0, n + 1)
+def initial(prefill):
+    return np.array([0.6, 0.4, 0.4 * 1.4 / 4000, 0.0]) if prefill else np.zeros(4)
+
+
+def experiment(prefill=False):
+    y0 = initial(prefill)
 
     def rates(t, y, q):
         a, b, i, _ = y
-        forward = jnp.array([2000 * a, jnp.exp(q[0]) * b, 4000 * i])
+        # Prepared at k=1.4. Ramp to the fitted frequency in the first 250 ms.
+        k = jnp.exp(q[0])
+        if prefill:
+            k = 1.4 + (k - 1.4) * jnp.minimum(t / 0.25, 1.0)
+        forward = jnp.array([2000 * a, k * b, 4000 * i])
         return forward, jnp.array([3000 * b, 0.0, 0.0])
 
-    part = cx.chemical_dae(
+    def observe(grid, times, y, q, species, reactions):
+        _, n = grid
+        # Feed minus gas inventory recovers net exchange, even in QE.
+        a, b, i, p = y[:: n // 8].T
+        xi = jnp.column_stack(
+            (times[:: n // 8] + y0[0] - a, p + (0 if 2 in species else i - y0[2]), p)
+        )
+        signal = jnp.column_stack((a * jnp.exp(q[1]), p))
+        return cx.PartitionPrediction(signal[1:7], 0.02**2 * jnp.eye(2), xi, signal[7:], True)
+
+    return cx.KineticDiscovery(
         M,
         rates,
-        jnp.zeros(4),
-        pssh_species=species,
-        equilibrium_reactions=reactions,
+        y0,
+        lambda grid: jnp.linspace(0.0, 2.0, grid[1] + 1),
+        cx.BackwardEuler(root_atol=1e-12, root_rtol=1e-12, constraint_atol=1e-10),
+        observe,
+        horizon=0.25,
+        balance_fraction=0.10,
+        min_relaxations=10.0,
         transport=lambda t, y, q: jnp.array([1.0, 0.0, 0.0, 0.0]),
         admissible=lambda t, y, q: jnp.all(y >= -1e-12),
     )
-    method = cx.BackwardEuler(root_atol=1e-12, root_rtol=1e-12, constraint_atol=1e-10)
-
-    def evaluate(q):
-        run = cx.simulate(part.problem, q, grid=times, method=method)
-        y = part.species_states(run.states)
-        # Feed minus gas inventory recovers net exchange, even in QE.
-        a, b, i, p = y[:: n // 8].T
-        xi = jnp.column_stack((times[:: n // 8] - a, p + (0 if 2 in species else i), p))
-        signal = jnp.column_stack((a * jnp.exp(q[1]), p))
-        return cx.PartitionPrediction(
-            signal[1:7], 0.02**2 * jnp.eye(2), xi, signal[7:], run.success
-        )
-
-    return evaluate
 
 
-def run(*, screen=True):
+def build(grid, species, reactions):
+    return experiment()(grid, species, reactions)
+
+
+def inputs(*, screen=True, automatic=False, prefill=False):
     # Independent dense backward Euler solve on a fixed 256-step grid.
     operator = np.array(
         [
@@ -54,7 +65,7 @@ def run(*, screen=True):
         ]
     )
     h = 2.0 / 256
-    y = np.zeros(4)
+    y = initial(prefill)
     data = []
     for i in range(1, 193):
         y = np.linalg.solve(np.eye(4) - h * operator, y + [h, 0.0, 0.0, 0.0])
@@ -70,23 +81,32 @@ def run(*, screen=True):
         profile=0.5,
         validation=0.25,
     )
-    return cx.fit_partitions(
-        build,
-        data,
-        np.log([1.3, 1.0]),
-        jnp.exp,
+    model = experiment(prefill)
+    return dict(
+        build=model if automatic else model.__call__,
+        data=np.array(data),
+        initial=np.log([1.3, 1.0]),
+        targets=jnp.exp,
         grids=[(1, 256), (1, 512)],
         screen=screen,
         limits=limits,
         profiles=[0],
         offsets=[[-0.1, 0.0], [0.1, 0.0]],
-        pssh_species=[2, 1],
-        equilibrium_reactions=[0],
+        pssh_species=() if automatic else [2, 1],
+        equilibrium_reactions=() if automatic else [0],
     )
 
 
+def run(*, screen=True, automatic=False, prefill=False):
+    return cx.fit_partitions(**inputs(screen=screen, automatic=automatic, prefill=prefill))
+
+
 if __name__ == "__main__":
-    result = run()
-    print("Finite fit", result.reference[-1].targets)
-    for t in result.trials:
-        print(t.added, t.failures or "accepted", t.changes)
+    for prepared in (False, True):
+        print("Prepared" if prepared else "Empty")
+        result = run(automatic=True, prefill=prepared)
+        for record in result.nominations:
+            print(record)
+        print("Finite fit", result.reference[-1].targets)
+        for t in result.trials:
+            print(t.added, t.failures or "accepted", t.changes)

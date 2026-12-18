@@ -111,6 +111,14 @@ def test_information_with_estimated_variance_and_coupled_direction():
 
 
 def test_estimated_noise_mle_and_curvature():
+    _check_noise_fit(False)
+
+
+def test_compiled_noise_mle_and_curvature():
+    _check_noise_fit(True)
+
+
+def _check_noise_fit(compiled):
     # Closed-form MLE of mean and SD. The noise score needs the log determinant.
     def build(grid, s, r):
         def predict(q):
@@ -128,6 +136,7 @@ def test_estimated_noise_mle_and_curvature():
         grids=[(1, 5), (1, 10)],
         limits=LIMITS,
         profiles=[0, 1],
+        compiled=compiled,
         pssh_species=[1],
     )
     assert not result.trials[0].failures
