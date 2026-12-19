@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Add experimental `weno5z` and `muscl_outlet` options for [conservative transport](docs/source/adaptive.md#experimental-higher-order-axial-transport). Both retain the mirrored open outlet. The WENO stencil also supports periodic flow. Existing defaults are unchanged.
+- Stabilize forward and reverse differentiation of the new flux limiters at trace inventories. Test the active limiter in single and double precision.
+- Check the reconstructed outlet velocity in the adaptive step restriction. Keep carrier headroom for replay in single precision.
+
+[Compare changes since 0.2.0](https://github.com/gusmaogabriels/circx/compare/v0.2.0...v0.2.1)
+
 ## 0.2.0
 
 ### Finite kinetics and fitting

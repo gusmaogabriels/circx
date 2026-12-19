@@ -131,6 +131,52 @@ advance returns NaN states. Check success before replay. Replay checks both
 stages again and keeps the fractions fixed for JAX differentiation.
 At limiter switches the active derivative can change abruptly.
 
+### Experimental higher-order axial transport
+
+Use `scheme="weno5z"` on a uniform grid with at least five nodes, counting
+the inlet if present. This reconstructs the positive-flow advective flux
+with [WENO-Z](https://doi.org/10.1016/j.jcp.2007.11.038) in the interior.
+The reconstruction uses squared weights for the smoothness correction
+and a small relative regularization. Fifth order applies to smooth spatial
+advection with inactive limits. Dispersion and the RK2 transport advance
+remain second order. Finite-inventory backward Euler kinetics remain
+first order in time.
+
+For an open bed, the inlet face stays prescribed. The first interior
+face uses a regularized harmonic slope. Both terminal faces repeat one
+upwind-biased advective flux computed from the last three nodes. This
+leaves the outlet half-cell with zero net advection and zero dispersive
+flux through the exit. With zero dispersion that half-cell receives no
+transport signal. Use the penultimate cell to diagnose transport in that
+limit. The open-grid control `scheme="muscl_outlet"` uses the same boundary
+treatment and safety checks with smooth MUSCL slopes in the interior.
+
+Both choices limit the advective candidate to between zero and 1.5
+times its donor flux. Each species first limits its own correction.
+A shared face factor then protects the remaining carrier inventory. With
+frozen velocity, the limiter also checks the current component ranges
+including the inlet, with roundoff allowance. Variable velocity can
+change component extrema. Always check the returned success flag.
+Limiters can change branches. Test sensitivities on a fixed schedule
+and refine the grid and time step independently.
+
+For the direct axial compiler, use `grid.convection="weno5z"` or
+`grid.convection="muscl_outlet"` with `scheme="inventory"` and the
+mirrored `psu` outlet. These options are available through the CircX transport
+API and the direct compiler with a compatible grid object. The stock
+TCAT grid parser does not accept these two names. Existing defaults
+are unchanged.
+
+The prescribed inlet uses the supplied flux at the first face. Boundary
+accuracy differs from the periodic interior. Check the actual outlet
+and the requested sensitivity under independent mesh and time refinement.
+The frozen-velocity range limiter uses the first matching cell when
+several cells attain the same extremum. At such ties the selected
+derivative can depend on the direction of perturbation. Use one-sided
+checks when a perturbation introduces an absent species. Near carrier
+depletion, variable velocity can require many substeps. Prefer double
+precision and check the step budget and mass balance.
+
 ### Differentiate a fit through transport
 
 Use `scheme="smooth_muscl"` or `scheme="smooth_upwind2"` with a **fixed replay schedule** when the fit

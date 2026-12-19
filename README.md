@@ -7,12 +7,12 @@ circx integrates stiff ordinary differential equations (ODEs) and regular
 index-one differential-algebraic equations (DAEs) in JAX. It also provides
 a constrained plug-flow reactor solver and explicit reactor models.
 
-Read the [circx manual](https://github.com/gusmaogabriels/circx/tree/v0.2.0/docs/source) or [solve your first ODE](https://github.com/gusmaogabriels/circx/blob/v0.2.0/docs/source/getting_started.md).
+Read the [circx manual](https://github.com/gusmaogabriels/circx/tree/v0.2.1/docs/source) or [solve your first ODE](https://github.com/gusmaogabriels/circx/blob/v0.2.1/docs/source/getting_started.md).
 
 Install the package and CLI in a Python 3.11 or newer environment.
 
 ```sh
-python -m pip install circx==0.2.0
+python -m pip install circx==0.2.1
 circx --help
 circx capabilities
 ```
@@ -20,7 +20,7 @@ circx capabilities
 Download the oscillator input into a fresh directory, then validate and run it.
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.2.0/examples/inputs/oscillator.json
+curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.2.1/examples/inputs/oscillator.json
 circx validate oscillator.json
 circx simulate oscillator.json --output results/oscillator
 ```
