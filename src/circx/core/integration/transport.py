@@ -1,4 +1,4 @@
-"""Conservative second-order advection and species-dependent dispersion. All face transfers are integrated in time / grid spacing."""
+"""Conservative advection and species-dependent dispersion. All face transfers are integrated in time / grid spacing."""
 
 from functools import partial
 
@@ -7,6 +7,28 @@ import jax.numpy as jnp
 
 RESERVE = 1.0 - 1e-8
 FLOOR = 1e-11
+
+
+@jax.custom_jvp
+def _flux_cap(limit, debit):
+    """Use a safe, constant ratio on inactive faces, including empty cells."""
+    active = (debit > limit) & (debit > 0.)
+    num = jnp.where(active, limit, 1.)
+    den = jnp.where(active, debit, 1.)
+    return num / den
+
+
+@_flux_cap.defjvp
+def _flux_cap_jvp(primals, tangents):
+    # The generic derivative can compute 1/debit**2 and overflow even
+    # when the quotient and its directional derivative are representable.
+    limit, debit = primals
+    dl, dd = tangents
+    active = (debit > limit) & (debit > 0.)
+    value = _flux_cap(limit, debit)
+    den = jnp.where(active, debit, 1.)
+    change = jnp.where(active, dl - value * dd, 0.) / den
+    return value, change
 
 
 def protect(y, volume, low, high, weights, open_end=True):
@@ -53,6 +75,59 @@ def protect(y, volume, low, high, weights, open_end=True):
         & jnp.all((alpha >= 0.0) & (alpha <= 1.0))
     )
     return new, ok, low + corrected, alpha
+
+
+def _face_caps(delta, lower, upper, open_end):
+    """Limit transfers by both adjacent cells' available inventory."""
+    if open_end:
+        # The last cell uses equal multipliers on both faces. Only their
+        # difference can spend inventory, even at a pure advection outlet.
+        left = delta[:-1].at[-1].set(delta[-2] - delta[-1])
+        right = delta[1:].at[-1].set(0.)
+    else:
+        left, right = jnp.roll(delta, 1, axis=0), delta
+    loss = _flux_cap(lower, jnp.maximum(-left, 0.) + jnp.maximum(right, 0.))
+    gain = 1. if upper is None else _flux_cap(
+        upper, jnp.maximum(left, 0.) + jnp.maximum(-right, 0.))
+    lcap = jnp.where(left < 0., loss, jnp.where(left > 0., gain, 1.))
+    rcap = jnp.where(right > 0., loss, jnp.where(right < 0., gain, 1.))
+    if not open_end:
+        return jnp.minimum(rcap, jnp.roll(lcap, -1, axis=0))
+    one = jnp.ones_like(rcap[:1])
+    caps = jnp.minimum(jnp.concatenate((one, rcap)), jnp.concatenate((lcap, one)))
+    return caps.at[-2:].set(jnp.minimum(caps[-2], caps[-1]))
+
+
+def _protect_higher(y, volume, low, high, weights, open_end, bounds):
+    """Limit each gas separately before computing the shared carrier debit."""
+    def divergence(f):
+        return f[:-1] - f[1:] if open_end else jnp.roll(f, 1, axis=0) - f
+
+    v = volume[:, None]
+    base = y * v + divergence(low)
+    guard = 8 * jnp.finfo(y.dtype).eps
+    margin = min(RESERVE, 1. - guard)
+    lower = base if bounds is None else base - v * bounds[0]
+    upper = None if bounds is None else v * bounds[1] - base
+    delta = high - low
+    component = _face_caps(delta, margin * lower,
+                           None if upper is None else margin * upper, open_end)
+    transfer = component * delta
+    slack = volume * (1 - max(FLOOR, guard)) - base @ weights
+    # Reserve a few extra ulps on corrections for strict carrier checks
+    # on replay. A constant field requires no correction.
+    available = jnp.maximum(0., margin * slack - .5 * guard * volume)
+    shared = _face_caps(-(transfer @ weights), available, None, open_end)
+    corrected = shared[:, None] * transfer
+    new = (base + divergence(corrected)) / v
+    ok = (jnp.all(lower >= 0.) & jnp.all(slack >= 0.)
+          & jnp.all(jnp.isfinite(new) & (new >= 0.)) & jnp.all(new @ weights < 1.)
+          & jnp.all((component >= 0.) & (component <= 1.))
+          & jnp.all((shared >= 0.) & (shared <= 1.)))
+    if bounds is not None:
+        ok = ok & jnp.all(upper >= 0.) & jnp.all((new >= bounds[0]) & (new <= bounds[1]))
+    # Report the smallest applied multiplier on each face.
+    return new, ok, low + corrected, shared * jnp.min(component, axis=1)
 
 
 def muscl_faces(c, weights=None, total=None):
@@ -189,8 +264,81 @@ def _smooth_stage(y, inlet, co, fo, weights, carrier_feed, increment):
     return new, ok, net, alpha
 
 
+def _weno5z(a, b, c, d, e):
+    """Positive-flow WENO-Z (power two) on the dimensionless advective flux.
+
+    Return a correction to c. Use differences so the correction to a
+    constant is exactly zero. The small relative term bounds weight ratios
+    on jumps. This is a smoothness scale, not a floor on concentrations.
+    """
+    u, v, w, x = b - a, c - b, d - c, e - d
+    s0 = (13/12)*(v-u)**2 + .25*(3*v-u)**2
+    s1 = (13/12)*(w-v)**2 + .25*(v+w)**2
+    s2 = (13/12)*(x-w)**2 + .25*(3*w-x)**2
+    eps = 1.e-12 + 1.e-6*(s0+s1+s2)
+    tau = s0 - s2
+    a0 = 1. * (1 + (tau/(s0 + eps))**2)
+    a1 = 6. * (1 + (tau/(s1 + eps))**2)
+    a2 = 3. * (1 + (tau/(s2 + eps))**2)
+    return (a0*(5*v - 2*u) + a1*(v + 2*w) + a2*(4*w - x))/(6*(a0+a1+a2))
+
+
+def _higher_stage(y, inlet, co, fo, weights, carrier_feed, scheme):
+    """Shared face transfers for WENO-Z or the MUSCL outlet control.
+
+    The last two faces share one advective flux, so the outlet half-cell
+    retains zero advective divergence. The safety limiter is piecewise
+    differentiable. Both reconstructions are opt-in.
+    """
+    z = y if inlet is None else jnp.vstack((inlet, y))
+    weno = scheme == "weno5z"
+    if weno and len(z) < 5:
+        raise ValueError("weno5z needs at least five nodes including any inlet")
+    if not weno and inlet is None:
+        raise ValueError("muscl_outlet requires an open inlet")
+    f = z if carrier_feed is None else z * (carrier_feed/(1 - z @ weights))[:, None]
+    volume = jnp.ones(len(y), dtype=y.dtype)
+    if inlet is None:
+        corr = _weno5z(*(jnp.roll(f, k, axis=0) for k in (2, 1, 0, -1, -2)))
+        grad = jnp.roll(z, -1, axis=0) - z
+        donor = f
+    else:
+        df = jnp.diff(f, axis=0)
+        corr = jnp.zeros_like(f)
+        if weno:
+            middle = _weno5z(f[:-4], f[1:-3], f[2:-2], f[3:-1], f[4:])
+            corr = corr.at[1].set(_smooth_increment(df[0], df[1])).at[2:-2].set(middle)
+        else:
+            corr = corr.at[1:-2].set(_smooth_increment(df[:-2], df[1:-1]))
+        # Third-order upwind face value from the last three nodes. Retain
+        # the donor at the prescribed inlet. No dispersion through the exit.
+        corr = corr.at[-2:].set((df[-2]+2*df[-1])/6)
+        donor = f.at[-1].set(f[-2])
+        grad = jnp.vstack((jnp.diff(z, axis=0), jnp.zeros_like(z[:1])))
+        volume = volume.at[-1].set(.5)
+    # Bound each outgoing advective face by 1.5 times its donor, including
+    # the zero-donor case. Never project the updated concentrations.
+    adv = donor + jnp.where(corr < -donor, -donor,
+                           jnp.where(corr > .5 * donor, .5 * donor, corr))
+    low = co * donor - jnp.max(fo) * grad
+    high = co * adv - fo * grad
+    bounds = None
+    if carrier_feed is None:
+        # Gather the active bounds by index. Equality masks against a
+        # separately rounded reduction can have zero matches under JIT,
+        # causing a 0/0 derivative. At ties choose the first active cell.
+        columns = jnp.arange(z.shape[1])
+        upper = z[jnp.argmax(z, axis=0), columns]
+        lower = z[jnp.argmin(z, axis=0), columns]
+        tol = 16 * jnp.finfo(y.dtype).eps * upper
+        bounds = (jnp.maximum(lower - tol, 0.), upper + tol)
+    return _protect_higher(y, volume, low, high, weights, inlet is not None, bounds)
+
+
 def stage(y, inlet, co, fo, weights, carrier_feed=None, *, scheme="upwind2"):
     """Forward Euler in mole fractions. inlet=None selects periodic faces."""
+    if scheme in ("weno5z", "muscl_outlet"):
+        return _higher_stage(y, inlet, co, fo, weights, carrier_feed, scheme)
     if scheme == "smooth_centred":
         return _smooth_stage(y, inlet, co, fo, weights, carrier_feed,
                              lambda a, b: _upwind_increment(b, a))
@@ -204,7 +352,7 @@ def stage(y, inlet, co, fo, weights, carrier_feed=None, *, scheme="upwind2"):
     speed = co if carrier_feed is None else co * carrier_feed / (1.0 - z @ weights)[:, None]
     adv = speed * z
     if scheme not in ("muscl", "upwind2", "upwind1"):
-        raise ValueError("choose upwind1, upwind2, muscl, smooth_upwind1, smooth_centred, smooth_muscl or smooth_upwind2")
+        raise ValueError("choose upwind1, upwind2, muscl, smooth_upwind1, smooth_centred, smooth_muscl, smooth_upwind2, muscl_outlet or weno5z")
     volume = jnp.ones(len(y), dtype=y.dtype)
     if inlet is None:
         jump = jnp.roll(z, -1, axis=0) - z

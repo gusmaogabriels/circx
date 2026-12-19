@@ -1,4 +1,4 @@
-circx==0.2.0
+circx==0.2.1
 jax==0.8.2
 jaxlib==0.8.2
 numpy==2.4.6

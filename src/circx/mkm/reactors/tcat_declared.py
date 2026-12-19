@@ -258,8 +258,10 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         raise ValueError('unsupported velocity mode')
     if rate_basis not in ('per-catalyst-mass', 'per-site'):
         raise ValueError('unsupported rate_basis')
-    if grid.convection not in ('upwind2', 'upwind1', 'centred', 'muscl') or grid.outlet not in ('psu', 'convective'):
+    if grid.convection not in ('upwind2', 'upwind1', 'centred', 'muscl', 'muscl_outlet', 'weno5z') or grid.outlet not in ('psu', 'convective'):
         raise ValueError('unsupported transport declaration')
+    if grid.convection == 'weno5z' and n < 5:
+        raise ValueError('weno5z needs at least five nodes including the inlet')
     if tuple(operators['species']) != gas:
         raise ValueError('operators species order must equal mech.gas')
     scalar_names = ('dt', 'concentration_total', 'temperature_K', 'void_fraction')
@@ -293,8 +295,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     if scheme == 'inventory' and not eligible:
         raise ValueError('inventory requires dissociation, mirrored outlet and dispersion')
     inventory = eligible and scheme != 'cn'
-    if grid.convection == 'muscl' and not inventory:
-        raise ValueError("muscl requires the inventory transport scheme")
+    if grid.convection in ('muscl', 'muscl_outlet', 'weno5z') and not inventory:
+        raise ValueError(f"{grid.convection} requires the inventory transport scheme")
     if not isinstance(startup_seed, bool) or (startup_seed and not kinetic_only):
         raise ValueError('startup_seed is a boolean option for finite chemistry')
     if not 0 < transport_target <= .85 or (transport_target != .85 and
@@ -492,7 +494,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         else:
             count = int(transport_substeps)
         schedule = jnp.full((count,), 1. / count, dtype=fo.dtype)
-        stencil = 'smooth_' + grid.convection
+        stencil = (grid.convection if grid.convection in ('muscl_outlet', 'weno5z')
+                   else 'smooth_' + grid.convection)
     elif scaled is not None:
         node = build_scaled_node(mech, scaled, activity, domain, residual_atol, iterations)
     else:

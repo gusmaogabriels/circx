@@ -28,9 +28,12 @@ def _operators(y, inlet, courant, fourier, weights, carrier_feed, scheme):
         donor = carrier
         if inlet is not None:
             carrier = jnp.minimum(carrier, 1 - inlet @ w)
-            # The mirrored half-cell has no net advection. With just two
-            # cells the centred inlet stencil also reads the last velocity.
-            if len(z) > 2 or scheme != "upwind2":
+            # A reconstructed exit can read the last velocity even though
+            # the outlet half-cell has zero advective divergence.
+            uses_exit = scheme in ("weno5z", "muscl_outlet") or (
+                len(z) == 2 and scheme == "upwind2"
+            )
+            if not uses_exit:
                 donor = jnp.min(slack[:-1])
             donor = jnp.minimum(donor, 1 - inlet @ w)
         speed = co if feed is None else co * feed / jnp.maximum(donor, floor) ** 2
