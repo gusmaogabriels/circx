@@ -1,10 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-- Add a JAX transport kernel with a conservative limiter and an opt-in axial example.
+### Finite kinetics and fitting
+
+- Couple axial transport to finite gas inventories and expose four TCAT solver entry points. The [axial example](examples/tcat/README.md) covers finite kinetics and equilibrium startup.
+- Add opt-in guarded and adaptive rate evaluation in JAX x64. Standard arithmetic remains the default. The adaptive screen estimates cancellation in the rates. Check derivatives separately.
+- Add a quadratic retry for eligible failed surface solves. The solver checks the full interval and original balances before it accepts a proposal.
+- Add `refine_fit` to compare residuals, derivatives and projected gradients with a guarded evaluation and optionally restart a bounded fit.
+- Add scaled kinetic solves, JAX optimization, precision checks for proposed reductions and spatial QE and PSSH screening. Refit each reduced model before comparing parameter estimates.
+- Support instrument averages over fixed acquisition windows and readings on separate channel clocks.
+
+### Transport and performance
+
+- Add conservative limited transport with checks on gas inventories and carrier availability. Refine the time step and spatial grid independently to assess accuracy.
 - Compile Lobatto collocation and the structured linear solver layout with JAX.
 - Add fixed buffers for repeated CSP solves. The CSP convenience wrapper now times a single call. Use `benchmark=True` for its previous warm timing protocol.
+
+### Reproducibility
+
+- Pin the 17 campaign references and the E1 input to the public TCAT identifiability release v1.0.0.
+
+[Compare changes since 0.1.0](https://github.com/gusmaogabriels/circx/compare/v0.1.0...v0.2.0)
 
 ## 0.1.0
 

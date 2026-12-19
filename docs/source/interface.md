@@ -233,6 +233,125 @@ Call `register()` before preparing the fit, then pass, for example,
 velocity law and a digest of the installed circx sources. Set the reactor's
 velocity to the same value. A mismatched velocity fails at preparation.
 
+#### Optional compensated finite rates
+
+For a single-site finite mechanism with diagonal gas exchange, enable JAX
+x64 before building inputs. A compatible TCAT installation can select
+`solver="plugin:circx-finite-guarded"` in `tcat_fit.axial_fit.prepare`.
+This entry point uses the existing limited inventory scheme, the finite
+startup seed, a nominal transport target of 0.5, guarded arithmetic and
+a quadratic retry. TCAT still determines which initializations it supports
+for plugins. To supply an independently prepared state or change one option
+at a time, use the Python compiler directly.
+
+```python
+from circx.mkm.reactors.tcat_declared import compile_axial_integrator
+
+integrate, outlet = compile_axial_integrator(
+    mech, bed, grid, operators, velocity="psu-variable", rate_basis="per-site",
+    chemistry="finite", scheme="inventory", startup_seed=True,
+    transport_target=0.5, rate_precision="guarded", quadratic_retry=True,
+)
+gas, surface, worst = integrate(k, inlet, theta0, c0)
+```
+
+The defaults are `rate_precision="standard"` and `quadratic_retry=False`.
+Guarded mode keeps high and low words through the vacancy calculation,
+mass-action products and reversible subtraction. It returns float64 net
+rates and uses them in both node types, their certificates and implicit
+derivatives. Inputs, activity conversion, transport and linear solves
+retain their working precision. Use well-scaled rates and activities.
+The splitter multiplies operands by $2^{27}+1$ and requires finite normal
+intermediates for nonzero terms. Check performance and accuracy on the
+target backend. Compilation and execution can both cost more.
+
+The retry applies only to mechanisms with a pure quadratic surface term.
+If continuation fails, it tries a correction along the dominant quadratic
+reaction and scores the complete proposal. Distinct feasible trial roots
+separated by more than $10^{-10}$ in coverage veto that correction.
+The original full-step equations still determine acceptance and derivatives.
+This local test cannot certify global uniqueness or prevent an invalid
+transport step.
+
+For a fixed-equilibrium speed perturbation, optionally pass
+`log_speed_steps=(2,)` to the guarded Python compiler if the third step
+is reversible. Append a signed scalar to the packed base vector with
+`jnp.append(k, z)`. The net rate for this row becomes
+$\exp(z)(r_f-r_r)$. A tuple of distinct zero-based step positions uses
+one appended value per position, in tuple order. Keep base constants
+unchanged for the selected speed shift. Recompute any rate-dependent
+prehistory using the physical constants with the shift applied to both
+directions. Only the direct Python API accepts these extra coordinates.
+Externally multiplying independent rate slots can lose precision when
+their adjoints nearly cancel. Always verify gradients and fitted targets
+under independent time and space refinement.
+
+#### Adaptive rates and endpoint refinement
+
+Choose `rate_precision="adaptive"` on the same x64 finite inventory solver
+or use `solver="plugin:circx-finite-adaptive"` with a compatible TCAT
+dispatcher. The plugin also enables quadratic retry, startup seeding and
+the 0.5 nominal transport target. Existing defaults stay unchanged.
+For each reaction with ordinary gross contributions $a,b$, adaptive
+mode selects compensated arithmetic when
+
+$$
+(d+2)\epsilon (|a|+|b|) > \mathrm{rate\_rtol} |a-b|,
+$$
+
+where $d$ is the largest monomial degree and $\epsilon$ is binary64
+machine epsilon. The default relative threshold is `1e-10`. A smaller
+`rate_rtol` selects more compensation. This screen estimates local
+cancellation only. It assumes well-scaled normal intermediates. It cannot
+recover inputs already rounded or bound trajectory or derivative error.
+The fast path multiplies factors in packed column order. The ordinary
+solver may round differently. Inspect a single cell with
+`integrate.rate_mask(C, theta, k)` at the actual reaction state.
+Endpoint gas after the second transport step can give different decisions.
+
+JAX differentiates the selected branch. A finite perturbation can cross
+a switch. Both candidates are computed to preserve reverse differentiation
+through batched implicit solves. Benchmark execution on your backend.
+For cheaper trial fits use standard rates followed by a guarded check.
+
+```python
+from circx.mkm.refinement import refine_fit
+
+audit = refine_fit(
+    x_standard, standard_residual_jac, guarded_residual_jac, guarded_minimize,
+    lower=lower, upper=upper, gtol=1e-7, atol=1e-9, rtol=1e-8,
+)
+if not audit.accepted:
+    raise RuntimeError("Guarded endpoint check failed")
+x_final = audit.x
+```
+
+The two callbacks return the float64 weighted residual vector and its
+Jacobian, in identical parameter coordinates, with identical data,
+forcing, discretization and bounds. Include any rate-dependent initial
+state. Mark a rejected trajectory with nonfinite outputs. The JIT check
+compares each residual, Jacobian entry, half squared loss and gradient
+component against `atol + rtol * abs(guarded_value)`. It also checks the
+infinity norm of the unit projected-gradient step against `gtol`.
+Choose tolerances and coordinate scaling for your problem. Only box
+constraints and fixed weighted least squares are handled.
+
+The host calls `guarded_minimize(x)` once if needed, expecting a new
+parameter vector. Use `None` for audit only. A nonfinite guarded
+evaluation rejects the starting point. After restart, acceptance requires
+guarded stationarity and no increase in guarded loss beyond tolerance.
+Check `audit.final.max_ratio` separately for disagreement that remains
+with the cheaper model. The check does not establish global optimality,
+mesh convergence, or identifiability.
+
+For sharp fronts, the direct Python inventory interface also accepts
+`grid.convection="muscl"`, using the existing smooth MUSCL face
+reconstruction. Specify this explicitly on the parsed grid. Check the
+returned transport contract. This changes the discrete spatial operator.
+Compare slopes and measured outputs on multiple space and time grids,
+including a finite difference sweep. Feasible states alone can hide
+unreliable sensitivities.
+
 In the fully dynamic method-of-lines model, passing `transport="muscl-minmod"`
 to `circx.mkm.reactors.tcat_full.build_full_model` selects conservative, slope-limited
 advection. The stencil is part of the model specification for comparisons.

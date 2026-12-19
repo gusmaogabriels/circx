@@ -25,6 +25,9 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/gusmaogabriels/circx"
+Documentation = "https://github.com/gusmaogabriels/circx/tree/v0.2.0/docs/source"
+Changelog = "https://github.com/gusmaogabriels/circx/blob/v0.2.0/CHANGELOG.md"
+Issues = "https://github.com/gusmaogabriels/circx/issues"
 
 [project.optional-dependencies]
 units = ["sympy>=1.12,<2"]
@@ -36,6 +39,8 @@ dev = ["build>=1.2", "twine>=7", "ruff>=0.9"]
 circx = "circx.cli:main"
 
 [project.entry-points."tcat_fit.axial_solvers"]
+circx-finite-guarded = "circx.mkm.reactors.tcat_fit:compile_finite_guarded"
+circx-finite-adaptive = "circx.mkm.reactors.tcat_fit:compile_finite_adaptive"
 circx-finite-inventory = "circx.mkm.reactors.tcat_fit:compile_finite"
 circx-equilibrium-startup = "circx.mkm.reactors.tcat_fit:compile_equilibrium_startup"
 

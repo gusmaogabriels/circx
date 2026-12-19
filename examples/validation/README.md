@@ -17,15 +17,20 @@ rate constants. The independent generator is `benchmarks/release/cstr_548_refere
 
 ## Identifiability paper replay
 
-The campaign at `TransientCatalysis/tcat-campaign-identifiability@25e2873` uses
+The campaign at `TransientCatalysis/tcat-campaign-identifiability@v1.0.0` uses
 the frozen outputs in `frozen/circx` and `frozen/circx-e8`. From the root of
 this circx checkout, verify its copies with
 `shasum -a 256 -c examples/validation/paper-reference-sha256.txt`.
 
-After building the distribution, run
-`python scripts/check_distribution.py dist --campaign /path/to/tcat-campaign-identifiability`
-to compare the source archive against the campaign's Git objects at
-`25e2873b8ce29132d9e0b2eaefe11c0e86d5c85a`. The default CI check also pins each
+After building the distribution, fetch the public campaign tag and check the archive.
+
+```sh
+git clone --branch v1.0.0 --depth 1 https://github.com/TransientCatalysis/tcat-campaign-identifiability.git
+python scripts/check_distribution.py dist --campaign tcat-campaign-identifiability
+```
+
+The check compares the source archive against the campaign's Git objects at
+`47544fca0940f1465e8a8c8c4b91ac948fc5d46f`. The default CI check also pins each
 reviewed checksum list so deleting a file and its entry fails validation.
 
 Campaign notebook 08 reads a 401-loading TCAT kinetics reference at
@@ -33,7 +38,7 @@ Campaign notebook 08 reads a 401-loading TCAT kinetics reference at
 `36a069d419d1295020ca8175af1a8d204cfe48a2133c218735f9246053f30f48`.
 The campaign distributes the dense table. The 10-loading circx E1 fixture
 records its hash in `tcat_reference_sha256`. The external check verifies both.
-The [campaign verification notebook](https://github.com/TransientCatalysis/tcat-campaign-identifiability/blob/25e2873b8ce29132d9e0b2eaefe11c0e86d5c85a/examples/08_verification.ipynb)
+The [campaign verification notebook](https://github.com/TransientCatalysis/tcat-campaign-identifiability/blob/47544fca0940f1465e8a8c8c4b91ac948fc5d46f/examples/08_verification.ipynb)
 compares the independent tables.
 
 The 750 K RWGS fixture includes three original numerical records. Each

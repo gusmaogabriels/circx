@@ -20,7 +20,7 @@ MANIFESTS = {
     "benchmarks/harrick_isotope_switch/SHA256SUMS": (
         "benchmarks/harrick_isotope_switch/", "efce16f3bf95f58a3e01bc56efbd701da3980150d89b1baa4efc72051baf26de"),
 }
-CAMPAIGN_REVISION = "25e2873b8ce29132d9e0b2eaefe11c0e86d5c85a"
+CAMPAIGN_REVISION = "47544fca0940f1465e8a8c8c4b91ac948fc5d46f"
 E1 = "examples/validation/e1_500k/results/e1-v3-candidate.json"
 DENSE_E1 = "frozen/tcat_500K_truth.json"
 DENSE_E1_SHA256 = "36a069d419d1295020ca8175af1a8d204cfe48a2133c218735f9246053f30f48"

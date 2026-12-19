@@ -23,4 +23,4 @@ the predicted histories and instrument readings with frozen values. The
 files, including the frozen outputs used for comparison with TCAT.
 
 The companion campaign contains the fitting, repeated-noise analysis and
-paper figures. [Isotope-switch study at the validated revision](https://github.com/TransientCatalysis/tcat-campaign-identifiability/blob/25e2873b8ce29132d9e0b2eaefe11c0e86d5c85a/examples/07_isotope_switch.ipynb)
+paper figures. [Isotope-switch study at the validated revision](https://github.com/TransientCatalysis/tcat-campaign-identifiability/blob/47544fca0940f1465e8a8c8c4b91ac948fc5d46f/examples/07_isotope_switch.ipynb)
