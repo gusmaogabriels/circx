@@ -30,6 +30,13 @@ periodic order need not persist at a switch, a limiter transition or an
 outlet. The reduction control compares a joint quasi-equilibrium and quasi-steady-state choice with exact finite-rate and reduced histories on three grids. The random sweep checks carrier slack, positivity and integrated
 balance on periodic and open grids.
 
+## Outlet sensitivity in 0.2.1
+
+Run [outlet_sensitivity.py](outlet_sensitivity.py) in a clean environment
+with the installed 0.2.1 package. The [benchmark guide](../../../docs/source/examples/outlet_sensitivity.md)
+gives the exact commands, reference equations, outlet controls and grid sweep.
+This standalone example generates its own inputs and uses no TCAT packages.
+
 ## Coupled bed
 
 Use the [TCAT example dependencies](../../../examples/tcat/) and the same

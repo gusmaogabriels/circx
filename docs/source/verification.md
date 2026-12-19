@@ -75,6 +75,14 @@ for outlet CO₂ and 0.75% for the coverage block in the Euclidean norm on the
 common sampling grid. Separate timings record warmed compiled calls and a
 complete 16-step forward solve with JAX JIT disabled.
 
+## Axial outlet sensitivity
+
+The [adsorption pulse and switch benchmark](examples/outlet_sensitivity.md)
+compares three axial schemes against an independent spatial and temporal
+discretization. It checks the outlet trace and its derivative with respect
+to a common log rate multiplier. Two controls isolate the effect of the last
+two advective faces. The ranking changes with resolution.
+
 ## Analytical controls
 
 The [gas-only controls](examples/gas_phase.md) compare complete batch and CSTR
