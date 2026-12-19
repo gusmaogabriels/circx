@@ -55,6 +55,7 @@ formulation
 stoichiometry
 reactors
 transport
+examples/outlet_sensitivity
 coupling
 subspaces
 numerics
