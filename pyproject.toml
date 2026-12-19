@@ -25,8 +25,8 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/gusmaogabriels/circx"
-Documentation = "https://github.com/gusmaogabriels/circx/tree/v0.2.1/docs/source"
-Changelog = "https://github.com/gusmaogabriels/circx/blob/v0.2.1/CHANGELOG.md"
+Documentation = "https://github.com/gusmaogabriels/circx/tree/v0.2.2/docs/source"
+Changelog = "https://github.com/gusmaogabriels/circx/blob/v0.2.2/CHANGELOG.md"
 Issues = "https://github.com/gusmaogabriels/circx/issues"
 
 [project.optional-dependencies]
@@ -41,6 +41,10 @@ circx = "circx.cli:main"
 [project.entry-points."tcat_fit.axial_solvers"]
 circx-finite-guarded = "circx.mkm.reactors.tcat_fit:compile_finite_guarded"
 circx-finite-adaptive = "circx.mkm.reactors.tcat_fit:compile_finite_adaptive"
+circx-finite-weno5z = "circx.mkm.reactors.tcat_fit:compile_finite_weno5z"
+circx-finite-oweno3 = "circx.mkm.reactors.tcat_fit:compile_finite_oweno3"
+circx-finite-smooth-koren = "circx.mkm.reactors.tcat_fit:compile_finite_smooth_koren"
+circx-finite-muscl-outlet = "circx.mkm.reactors.tcat_fit:compile_finite_muscl_outlet"
 circx-finite-inventory = "circx.mkm.reactors.tcat_fit:compile_finite"
 circx-equilibrium-startup = "circx.mkm.reactors.tcat_fit:compile_equilibrium_startup"
 

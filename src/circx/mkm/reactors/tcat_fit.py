@@ -174,3 +174,39 @@ def compile_equilibrium_startup(mech, bed, grid, operators, *, velocity, rate_ba
         mech, bed, grid, operators, velocity, rate_basis,
         chemistry="equilibrium", startup_refinement=(24, 8)
     )
+
+
+def compile_finite_weno5z(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for finite chemistry with weno5z inventory transport."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="finite", startup_seed=True, transport_target=.5,
+        inventory_stencil="weno5z",
+    )
+
+
+def compile_finite_oweno3(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for finite chemistry with oweno3 inventory transport."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="finite", startup_seed=True, transport_target=.5,
+        inventory_stencil="oweno3",
+    )
+
+
+def compile_finite_smooth_koren(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for finite chemistry with smooth_koren inventory transport."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="finite", startup_seed=True, transport_target=.5,
+        inventory_stencil="smooth_koren",
+    )
+
+
+def compile_finite_muscl_outlet(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for finite chemistry with muscl_outlet inventory transport."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="finite", startup_seed=True, transport_target=.5,
+        inventory_stencil="muscl_outlet",
+    )

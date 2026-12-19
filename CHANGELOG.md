@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2
+
+- Add opt-in `oweno3` and `smooth_koren` reconstructions with conservative species and carrier limits. Keep the existing transport defaults.
+- Expose four finite-rate TCAT plugins for the compact reconstructions, WENO5-Z and smooth MUSCL with a reconstructed outlet. See the [installed example](examples/tcat/README.md).
+- Add [joint residual and Jacobian evaluation and gas–surface block elimination](docs/source/axial_options.md). Both are optional. Check performance on the intended problem.
+- Include a [sharp-front benchmark](docs/source/examples/outlet_sensitivity.md) with an independent reference, a forcing-knot diagnostic and tests for forward and reverse derivatives.
+
+[Compare changes since 0.2.1](https://github.com/gusmaogabriels/circx/compare/v0.2.1...v0.2.2)
+
 ## 0.2.1
 
 - Add experimental `weno5z` and `muscl_outlet` options for [conservative transport](docs/source/adaptive.md#experimental-higher-order-axial-transport). Both retain the mirrored open outlet. The WENO stencil also supports periodic flow. Existing defaults are unchanged.

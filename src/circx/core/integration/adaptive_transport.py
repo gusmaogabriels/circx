@@ -6,7 +6,7 @@ from typing import NamedTuple
 import jax
 import jax.numpy as jnp
 
-from .transport import FLOOR, _prepare, stage
+from .transport import FLOOR, HIGHER_SCHEMES, _prepare, stage
 
 
 class TransportResult(NamedTuple):
@@ -30,7 +30,7 @@ def _operators(y, inlet, courant, fourier, weights, carrier_feed, scheme):
             carrier = jnp.minimum(carrier, 1 - inlet @ w)
             # A reconstructed exit can read the last velocity even though
             # the outlet half-cell has zero advective divergence.
-            uses_exit = scheme in ("weno5z", "muscl_outlet") or (
+            uses_exit = scheme in HIGHER_SCHEMES or (
                 len(z) == 2 and scheme == "upwind2"
             )
             if not uses_exit:

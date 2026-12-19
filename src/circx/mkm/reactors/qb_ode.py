@@ -553,9 +553,9 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
             implicit-Euler companion remain unchanged. This option can help
             larger structured systems; small systems may be faster with dense
             algebra, and full trajectory/gradient accuracy still needs validation.
-        newton_linear_layout: optional ``LocalChainLayout`` of the n physical
-            coordinates for exact structured factorization of the frozen
-            Newton matrices. Factors are reused across corrections and the
+        newton_linear_layout: optional ``LocalChainLayout`` or ``GasSurfaceLayout``
+            of the n physical coordinates for exact structured factorization
+            of the frozen Newton matrices. Factors are reused across corrections and the
             embedded Radau error filter. Complex transformed stage blocks use
             a real doubled system by default. Invalid sparsity or unsafe block pivots
             select a cached full dense factorization; no coupling is dropped.
@@ -844,9 +844,10 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
         if stage_linear_solve is not None:
             raise ValueError('stage_linear_layout excludes stage_linear_solve')
     if newton_linear_layout is not None:
+        from circx.core.solvers.gas_surface import GasSurfaceLayout
         from circx.core.solvers.structured_linear import LocalChainLayout
-        if not isinstance(newton_linear_layout, LocalChainLayout):
-            raise TypeError('newton_linear_layout must be a LocalChainLayout or None')
+        if not isinstance(newton_linear_layout, (LocalChainLayout, GasSurfaceLayout)):
+            raise TypeError('newton_linear_layout must be LocalChainLayout, GasSurfaceLayout or None')
         if newton_linear_layout.size != n:
             raise ValueError('newton_linear_layout must partition the n physical coordinates')
     if newton_complex_mode not in ('realified', 'native'):

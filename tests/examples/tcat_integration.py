@@ -324,6 +324,10 @@ def test_installed_inventory_plugins(experiment):
     for name, mech, wrong, chemistry in (
         ("circx-finite-adaptive", finite, qe, "finite"),
         ("circx-finite-guarded", finite, qe, "finite"),
+        ("circx-finite-weno5z", finite, qe, "finite"),
+        ("circx-finite-oweno3", finite, qe, "finite"),
+        ("circx-finite-smooth-koren", finite, qe, "finite"),
+        ("circx-finite-muscl-outlet", finite, qe, "finite"),
         ("circx-finite-inventory", finite, qe, "finite"),
         ("circx-equilibrium-startup", qe, finite, "equilibrium"),
     ):
@@ -337,7 +341,11 @@ def test_installed_inventory_plugins(experiment):
         p = axial_fit.prepare(mech, config, run, .004, solver=pin)
         assert p.solver == pin and p.integrate.contract["chemistry"] == chemistry
         if mech is finite:
-            expected = "standard" if name.endswith("inventory") else name.split("-")[-1]
+            transport = name.removeprefix("circx-finite-").replace("-", "_")
+            expected = transport if transport in ("guarded", "adaptive") else "standard"
+            if transport in ("muscl_outlet", "weno5z", "oweno3", "smooth_koren"):
+                assert p.integrate.contract["transport"] == transport
+                assert p.grid.convection == "upwind2"
             assert p.integrate.contract["rate_precision"] == expected
         if mech is qe:
             assert p.integrate.contract["startup_refinement"] == (24, 8)

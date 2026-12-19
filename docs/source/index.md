@@ -39,6 +39,7 @@ problems
 structure
 scaling
 adaptive
+axial_options
 measurements
 hybrid
 spatial_discovery
@@ -55,6 +56,7 @@ formulation
 stoichiometry
 reactors
 transport
+examples/outlet_sensitivity
 coupling
 subspaces
 numerics

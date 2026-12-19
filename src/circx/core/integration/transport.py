@@ -7,6 +7,7 @@ import jax.numpy as jnp
 
 RESERVE = 1.0 - 1e-8
 FLOOR = 1e-11
+HIGHER_SCHEMES = ("weno5z", "muscl_outlet", "smooth_koren", "oweno3")
 
 
 @jax.custom_jvp
@@ -283,24 +284,73 @@ def _weno5z(a, b, c, d, e):
     return (a0*(5*v - 2*u) + a1*(v + 2*w) + a2*(4*w - x))/(6*(a0+a1+a2))
 
 
+def _smooth_koren(a, b):
+    """C1 regularization of the ratio-free, three-point Koren slope.
+
+    Round the two corners of each signed minimum from below. A one-sided
+    cubic then removes the kink at zero without crossing either bound.
+    The transition width is in dimensionless advective flux units.
+    """
+    eps = 1.e-7
+    linear = (a + 2*b) / 6
+
+    def minimum(x, y):
+        d = x - y
+        rounded = (x + y)/2 - eps/4 - d*d/(4*eps)
+        return jnp.where(jnp.abs(d) < eps, rounded, jnp.minimum(x, y))
+
+    def positive(x):
+        u = jnp.clip(x/eps, 0., 1.)
+        return jnp.where(x >= eps, x, eps*u*u*(2-u))
+
+    return (positive(minimum(minimum(a, b), linear))
+            - positive(minimum(minimum(-a, -b), -linear)))
+
+
+def _oweno3(a, b, c):
+    """Regularized four-point OWENO3 on dimensionless flux differences.
+
+    Baeza et al., equations (2.5)–(2.9). Scale the squared indicators
+    before forming the quartic terms. Bias a constant stencil toward
+    the optimal linear weights. The extra point only affects smoothness.
+    """
+    x, y, z = a*a, b*b, c*c
+    scale = x + y + z + 1.e-16
+    i, j, k = x/scale, y/scale, z/scale
+    eps = 1.e-12
+    left = (j + eps) / (i + j + 2*eps)
+    smooth = i*(j+k) + (i+j)*k
+    tau = ((a - 2*b + c)**2 / scale) * (i+j+k)
+    rough = tau / (smooth + tau + eps)
+    return (a + 2*b)/6 + .5*rough*(left - 1/3)*(a-b)
+
+
 def _higher_stage(y, inlet, co, fo, weights, carrier_feed, scheme):
-    """Shared face transfers for WENO-Z or the MUSCL outlet control.
+    """Conservative reconstruction with a shared mirrored outlet.
 
     The last two faces share one advective flux, so the outlet half-cell
     retains zero advective divergence. The safety limiter is piecewise
-    differentiable. Both reconstructions are opt-in.
+    differentiable.
     """
     z = y if inlet is None else jnp.vstack((inlet, y))
     weno = scheme == "weno5z"
     if weno and len(z) < 5:
         raise ValueError("weno5z needs at least five nodes including any inlet")
-    if not weno and inlet is None:
+    if scheme == "oweno3" and len(z) < 4:
+        raise ValueError("oweno3 needs at least four nodes including any inlet")
+    if scheme == "muscl_outlet" and inlet is None:
         raise ValueError("muscl_outlet requires an open inlet")
     f = z if carrier_feed is None else z * (carrier_feed/(1 - z @ weights))[:, None]
     volume = jnp.ones(len(y), dtype=y.dtype)
     if inlet is None:
-        corr = _weno5z(*(jnp.roll(f, k, axis=0) for k in (2, 1, 0, -1, -2)))
         grad = jnp.roll(z, -1, axis=0) - z
+        if weno:
+            corr = _weno5z(*(jnp.roll(f, k, axis=0) for k in (2, 1, 0, -1, -2)))
+        else:
+            b = jnp.roll(f, -1, axis=0) - f
+            a = jnp.roll(b, 1, axis=0)
+            corr = (_oweno3(a, b, jnp.roll(b, -1, axis=0))
+                    if scheme == "oweno3" else _smooth_koren(a, b))
         donor = f
     else:
         df = jnp.diff(f, axis=0)
@@ -308,8 +358,11 @@ def _higher_stage(y, inlet, co, fo, weights, carrier_feed, scheme):
         if weno:
             middle = _weno5z(f[:-4], f[1:-3], f[2:-2], f[3:-1], f[4:])
             corr = corr.at[1].set(_smooth_increment(df[0], df[1])).at[2:-2].set(middle)
+        elif scheme == "oweno3":
+            corr = corr.at[1:-2].set(_oweno3(df[:-2], df[1:-1], df[2:]))
         else:
-            corr = corr.at[1:-2].set(_smooth_increment(df[:-2], df[1:-1]))
+            increment = _smooth_koren if scheme == "smooth_koren" else _smooth_increment
+            corr = corr.at[1:-2].set(increment(df[:-2], df[1:-1]))
         # Third-order upwind face value from the last three nodes. Retain
         # the donor at the prescribed inlet. No dispersion through the exit.
         corr = corr.at[-2:].set((df[-2]+2*df[-1])/6)
@@ -337,7 +390,7 @@ def _higher_stage(y, inlet, co, fo, weights, carrier_feed, scheme):
 
 def stage(y, inlet, co, fo, weights, carrier_feed=None, *, scheme="upwind2"):
     """Forward Euler in mole fractions. inlet=None selects periodic faces."""
-    if scheme in ("weno5z", "muscl_outlet"):
+    if scheme in HIGHER_SCHEMES:
         return _higher_stage(y, inlet, co, fo, weights, carrier_feed, scheme)
     if scheme == "smooth_centred":
         return _smooth_stage(y, inlet, co, fo, weights, carrier_feed,
@@ -352,7 +405,7 @@ def stage(y, inlet, co, fo, weights, carrier_feed=None, *, scheme="upwind2"):
     speed = co if carrier_feed is None else co * carrier_feed / (1.0 - z @ weights)[:, None]
     adv = speed * z
     if scheme not in ("muscl", "upwind2", "upwind1"):
-        raise ValueError("choose upwind1, upwind2, muscl, smooth_upwind1, smooth_centred, smooth_muscl, smooth_upwind2, muscl_outlet or weno5z")
+        raise ValueError("choose upwind1, upwind2, muscl, smooth_upwind1, smooth_centred, smooth_muscl, smooth_upwind2, muscl_outlet, smooth_koren, oweno3 or weno5z")
     volume = jnp.ones(len(y), dtype=y.dtype)
     if inlet is None:
         jump = jnp.roll(z, -1, axis=0) - z
