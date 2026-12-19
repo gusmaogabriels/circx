@@ -7,12 +7,12 @@ circx integrates stiff ordinary differential equations (ODEs) and regular
 index-one differential-algebraic equations (DAEs) in JAX. It also provides
 a constrained plug-flow reactor solver and explicit reactor models.
 
-Read the [circx manual](https://gusmaogabriels.github.io/circx/docs/0.1.0/) or [solve your first ODE](https://gusmaogabriels.github.io/circx/docs/0.1.0/getting_started.html).
+Read the [circx manual](https://github.com/gusmaogabriels/circx/tree/v0.2.0/docs/source) or [solve your first ODE](https://github.com/gusmaogabriels/circx/blob/v0.2.0/docs/source/getting_started.md).
 
-Install the released CLI in a Python 3.11 or newer environment.
+Install the package and CLI in a Python 3.11 or newer environment.
 
 ```sh
-python -m pip install circx==0.1.0
+python -m pip install circx==0.2.0
 circx --help
 circx capabilities
 ```
@@ -20,7 +20,7 @@ circx capabilities
 Download the oscillator input into a fresh directory, then validate and run it.
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.1.0/examples/inputs/oscillator.json
+curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.2.0/examples/inputs/oscillator.json
 circx validate oscillator.json
 circx simulate oscillator.json --output results/oscillator
 ```
@@ -74,7 +74,7 @@ shows how to calculate a heat capacity from tabulated coefficients.
 The [data notice](DATA-SOURCES.md) identifies the datasets and their sources.
 
 For publications using circx, cite the version used in the calculation.
-The [software citation](CITATION.cff) gives the authors, title and version DOI.
+The [software citation](CITATION.cff) gives the authors, title and release link.
 
 ### Adaptive calculations
 

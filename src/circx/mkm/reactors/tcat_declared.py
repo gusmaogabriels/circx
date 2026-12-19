@@ -10,7 +10,7 @@ derived-slot construction. No upstream module or file is replaced.
 from copy import deepcopy
 from fractions import Fraction
 from math import ceil, frexp, isfinite, ldexp
-from numbers import Integral
+from numbers import Integral, Real
 
 import jax
 import jax.numpy as jnp
@@ -152,7 +152,9 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                              residual_atol=1e-10, iterations=40,
                              chemistry='equilibrium', node_factory=None, scheme='auto',
                              transport_substeps=None, startup_refinement=None,
-                             startup_seed=False, transport_target=.85):
+                             startup_seed=False, transport_target=.85,
+                             rate_precision='standard', log_speed_steps=(),
+                             quadratic_retry=False, rate_rtol=None):
     """Return TCAT-compatible ``integrate`` and ``outlet`` functions.
 
     All four numerical call inputs remain live: ``k`` is the fully packed
@@ -164,6 +166,19 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     Use chemistry='finite' for a fully kinetic mass-action declaration with
     diagonal gas exchange. This requires the inventory path and an empty QE
     set. All forward and reverse slots remain live, including derived slots.
+
+    With finite chemistry, rate_precision='guarded' evaluates mass-action
+    products and net rates using compensated float64 arithmetic. Optionally
+    give log_speed_steps as a tuple of zero-based reversible step positions.
+    Append one signed log multiplier per selected step to k, in that order.
+    The multiplier acts on the whole net rate and preserves its equilibrium
+    constant. Supply base constants without that multiplier.
+    'adaptive' uses a per-reaction roundoff screen with rate_rtol (1e-10
+    by default). The switch is held fixed in differentiation. The returned
+    integrate.rate_mask(C, theta, k) reports the decisions at a single cell.
+    For finite chemistry, quadratic_retry=True allows an additional surface
+    proposal after failed continuation. The original coupled residual and
+    domain checks still decide acceptance.
 
     The default chooses limited RK2 transport and finite gas exchange for
     a single surface dissociation with diagonal gas exchange, mirrored outlet
@@ -186,6 +201,26 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     reject the entire trajectory with NaNs and an infinite residual. Refine
     time and space separately to assess trajectory and gradient accuracy.
     """
+    if not isinstance(quadratic_retry, bool) or (quadratic_retry and chemistry != 'finite'):
+        raise ValueError("quadratic_retry is a boolean option for finite chemistry")
+    if rate_precision not in ('standard', 'guarded', 'adaptive'):
+        raise ValueError("rate_precision must be 'standard', 'guarded' or 'adaptive'")
+    if rate_precision != 'standard' and (chemistry != 'finite' or not jax.config.x64_enabled):
+        raise ValueError("guarded rates require finite chemistry and JAX_ENABLE_X64=1")
+    if rate_precision == 'adaptive':
+        if rate_rtol is None:
+            rate_rtol = 1.e-10
+        if (isinstance(rate_rtol, bool) or not isinstance(rate_rtol, Real)
+                or not isfinite(rate_rtol) or not 0 < rate_rtol < 1):
+            raise ValueError('rate_rtol must be a finite scalar between zero and one')
+        rate_rtol = float(rate_rtol)
+    elif rate_rtol is not None:
+        raise ValueError('rate_rtol requires adaptive precision')
+    if not isinstance(log_speed_steps, tuple) or any(
+            isinstance(i, bool) or not isinstance(i, Integral) for i in log_speed_steps):
+        raise ValueError('log_speed_steps must be a tuple of integer step positions')
+    if log_speed_steps and rate_precision == 'standard':
+        raise ValueError('log_speed_steps requires guarded or adaptive rates')
     if chemistry not in ('finite', 'equilibrium', 'denominator-qss', 'lump', 'vanish'):
         raise ValueError('unknown declared chemistry mode: ' + str(chemistry))
     scaled = None
@@ -211,6 +246,10 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                     [[] for _ in gas], [[] for _ in ads])
     else:
         gas, ads, steps, kinetic, equilibrium, matrices, slots = _structure(mech, finite=chemistry == 'finite')
+    if log_speed_steps and (len(set(log_speed_steps)) != len(log_speed_steps)
+                            or any(i < 0 or i >= len(steps) or not steps[i]['reversible']
+                                   for i in log_speed_steps)):
+        raise ValueError('log_speed_steps must name distinct reversible steps')
     ng, ns, ne = len(gas), len(ads), len(equilibrium)
     n = grid.n_nodes
     if isinstance(n, bool) or not isinstance(n, Integral) or n < 3:
@@ -219,7 +258,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         raise ValueError('unsupported velocity mode')
     if rate_basis not in ('per-catalyst-mass', 'per-site'):
         raise ValueError('unsupported rate_basis')
-    if grid.convection not in ('upwind2', 'upwind1', 'centred') or grid.outlet not in ('psu', 'convective'):
+    if grid.convection not in ('upwind2', 'upwind1', 'centred', 'muscl') or grid.outlet not in ('psu', 'convective'):
         raise ValueError('unsupported transport declaration')
     if tuple(operators['species']) != gas:
         raise ValueError('operators species order must equal mech.gas')
@@ -254,6 +293,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     if scheme == 'inventory' and not eligible:
         raise ValueError('inventory requires dissociation, mirrored outlet and dispersion')
     inventory = eligible and scheme != 'cn'
+    if grid.convection == 'muscl' and not inventory:
+        raise ValueError("muscl requires the inventory transport scheme")
     if not isinstance(startup_seed, bool) or (startup_seed and not kinetic_only):
         raise ValueError('startup_seed is a boolean option for finite chemistry')
     if not 0 < transport_target <= .85 or (transport_target != .85 and
@@ -313,8 +354,21 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
             value = value * y[gas_index[step[gas_side]]]
         return value
 
+    if rate_precision != 'standard':
+        from ._guarded_rates import compile_guarded_rates
+        guarded = compile_guarded_rates(steps, gas_index, ns, adaptive_rtol=rate_rtol)
+
+    def speeds(k):
+        return jnp.ones(len(steps), k.dtype).at[jnp.asarray(log_speed_steps)].set(
+            jnp.exp(k[slots:]))
+
     def rates(C, theta, k):
         y = activity(C)
+        if rate_precision != 'standard':
+            if k.shape != (slots + len(log_speed_steps),):
+                raise ValueError('wrong packed rate and log speed shape')
+            net = guarded(theta, y, k[:slots])
+            return net * speeds(k) if log_speed_steps else net
         if qss_program is not None:
             return qss_program.evaluate(theta, y, k)['rates']
         values = []
@@ -348,9 +402,13 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         if scaled is not None and None in scaled[2]:
             site_limit += 8 * jnp.finfo(theta.dtype).eps
         within_sites = _within_sites(theta) if kinetic_only else jnp.sum(theta) <= site_limit
+        constants = k[:slots] if log_speed_steps else k
         valid = (field_valid(C) & jnp.all(jnp.isfinite(theta)) & jnp.all(theta >= 0)
-                & within_sites & jnp.all(jnp.isfinite(k)) & jnp.all(k >= 0)
+                & within_sites & jnp.all(jnp.isfinite(k)) & jnp.all(constants >= 0)
                 & (jnp.all(k[jnp.asarray([steps[i]['equilibrium_index'] for i in equilibrium], dtype=jnp.int32)] > 0)))
+        if log_speed_steps:
+            factors = speeds(k)
+            valid = valid & jnp.all(jnp.isfinite(factors) & (factors > 0))
         if qss_program is not None:
             valid = valid & qss_program.evaluate(theta, activity(C), k)['valid']
         if scaled is not None:
@@ -368,6 +426,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         one = activity(jnp.ones(ng, theta.dtype))
         source = jnp.zeros_like(one)
         loss = jnp.zeros_like(one)
+        if log_speed_steps:
+            factors = speeds(k)
         for pos in kinetic:
             step = steps[pos]
             left, right = step['gas_reactant'], step['gas_product']
@@ -380,6 +440,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
             if step['reverse_index'] is not None:
                 reverse = k[step['reverse_index']] * product(
                     step, 'products', 'sites_right', 'gas_product', theta, one)
+            if log_speed_steps:
+                forward, reverse = factors[pos]*forward, factors[pos]*reverse
             source = source.at[i].add(reverse if left is not None else forward)
             loss = loss.at[i].add(forward if left is not None else reverse)
         return source, loss
@@ -403,6 +465,10 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
             if reference != 1.:
                 scale = (reference,) * ng + (1.,) * ns
                 options.update(state_scales=scale, row_scales=scale)
+            if quadratic_retry:
+                options['quadratic_retry'] = True
+            if log_speed_steps:
+                options['speed_factors'] = speeds
             builder, declaration = build_kinetic_node, steps
         else:
             builder, declaration = build_dissociation_node, pivot
@@ -522,7 +588,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
             raise TypeError('real rate, inlet and initial-state arrays required')
         dtype = jnp.result_type(*arrays, P, q, G, 0.)
         k, inlet, theta0, c0 = (a.astype(dtype) for a in arrays)
-        if (k.shape != (slots,) or inlet.ndim != 2 or inlet.shape[0] < 1
+        if (k.shape != (slots + len(log_speed_steps),) or inlet.ndim != 2 or inlet.shape[0] < 1
                 or inlet.shape[1] != ng or theta0.shape != (n, ns) or c0.shape != (n-1, ng)):
             raise ValueError('k/inlet/theta0/c0 shape or complete derived-slot order mismatch')
         valid = (jnp.all(jnp.isfinite(P)) & jnp.all(jnp.isfinite(q)) & jnp.all(jnp.isfinite(G))
@@ -643,7 +709,15 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                                   node_root_route='dissociation', transport=stencil,
                                   transport_substeps=count)
         if kinetic_only:
-            integrate.contract.update(operator='rk2-finite-be-rk2', node_root_route='kinetic')
+            integrate.contract.update(operator='rk2-finite-be-rk2', node_root_route='kinetic',
+                                      rate_precision=rate_precision)
+        if rate_precision == 'adaptive':
+            integrate.contract['rate_rtol'] = rate_rtol
+            integrate.rate_mask = lambda C, theta, k: guarded.mask(theta, activity(C), k[:slots])
+        if quadratic_retry:
+            integrate.contract['quadratic_retry'] = True
+        if log_speed_steps:
+            integrate.contract['log_speed_steps'] = log_speed_steps
         if startup_seed:
             integrate.contract['startup_seed'] = 'half-step-proposal'
         if startup_refinement is not None:

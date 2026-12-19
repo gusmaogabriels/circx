@@ -322,6 +322,8 @@ def test_installed_inventory_plugins(experiment):
     registry = axial_fit.AXIAL_SOLVERS.copy()
     original = axial_fit.prepare
     for name, mech, wrong, chemistry in (
+        ("circx-finite-adaptive", finite, qe, "finite"),
+        ("circx-finite-guarded", finite, qe, "finite"),
         ("circx-finite-inventory", finite, qe, "finite"),
         ("circx-equilibrium-startup", qe, finite, "equilibrium"),
     ):
@@ -334,6 +336,9 @@ def test_installed_inventory_plugins(experiment):
             axial_fit.prepare(wrong, config, run, .004, solver=pin)
         p = axial_fit.prepare(mech, config, run, .004, solver=pin)
         assert p.solver == pin and p.integrate.contract["chemistry"] == chemistry
+        if mech is finite:
+            expected = "standard" if name.endswith("inventory") else name.split("-")[-1]
+            assert p.integrate.contract["rate_precision"] == expected
         if mech is qe:
             assert p.integrate.contract["startup_refinement"] == (24, 8)
         k = jnp.ones(mech.n_slots)

@@ -159,11 +159,13 @@ def replay_transport(
     def step(carry, dt):
         z, ok, flux = carry
 
-        def attempt():
-            new, passed, net = trial(z, dt)
-            return new, passed, flux + net
-
-        return jax.lax.cond(ok & (dt > 0), attempt, lambda: carry), None
+        # A conditional around the complete trial can give an incorrect
+        # transpose under nested CPU scans. Select the result elementwise.
+        # Padded entries use a safe zero step and never change the ledger.
+        active = ok & (dt > 0)
+        new, passed, net = trial(jnp.where(active, z, 0.), jnp.where(active, dt, 0.))
+        proposed = (new, passed, flux + net)
+        return jax.tree.map(lambda a, b: jnp.where(active, a, b), proposed, carry), None
 
     (z, ok, flux), _ = jax.lax.scan(step, (y, valid, jnp.zeros_like(y[0])), fractions)
     return _finish(z, ok, flux, fractions, n, jnp.int32(0))

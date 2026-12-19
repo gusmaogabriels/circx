@@ -15,7 +15,6 @@ Leave Python assertions enabled.
 python3.12 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r examples/tcat/requirements.txt
-python -m pip install --no-deps --force-reinstall .
 export JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu
 python -m examples.tcat.run --diagnostics --fit
 python -m examples.tcat.scipy_reference
@@ -31,8 +30,7 @@ observations within that case.
 ## Try limited second-order transport
 
 Run `python -m examples.tcat.run --limited --fit` from the repository root.
-The local wheel built above supplies the new JAX transport kernel. The
-published 0.1.0 wheel alone supports the baseline. The optional path
+The optional JAX transport path in circx 0.2.0
 uses a conservative flux limiter, species-specific dispersion and two-stage
 Runge–Kutta transport. In variable-speed mode it evaluates the velocity
 inside the face flux. Both formulations solve the interior gas and surface
@@ -154,7 +152,7 @@ and [startup issue 5](https://github.com/gusmaogabriels/circx/issues/5).
 
 ## Provenance
 
-The bundled [five-step axial model](https://github.com/TransientCatalysis/tcat-data-standard/blob/9e47721d8fa3768ee878f10e1968e3ef19cc083f/examples/model-spec-co-ox-axial-tst.json) by A. J. Medford and the TransientCatalysis collaboration is reproduced unchanged under its declared [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. Its SHA-256 is `306b800fd7344c26ebda1315ea128470ddc493cd9b7561188817d5361d880349`. The upstream repository notice is included in `inputs/LICENSE`. The example builds on the [circx axial implementation](https://github.com/gusmaogabriels/circx/blob/v0.1.0/src/circx/mkm/reactors/tcat_declared.py) under the included MIT license. Exact source revisions appear in `sources.txt`. Each TCAT repository name begins with `tcat-`.
+The bundled [five-step axial model](https://github.com/TransientCatalysis/tcat-data-standard/blob/9e47721d8fa3768ee878f10e1968e3ef19cc083f/examples/model-spec-co-ox-axial-tst.json) by A. J. Medford and the TransientCatalysis collaboration is reproduced unchanged under its declared [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. Its SHA-256 is `306b800fd7344c26ebda1315ea128470ddc493cd9b7561188817d5361d880349`. The upstream repository notice is included in `inputs/LICENSE`. The example builds on the [circx axial implementation](https://github.com/gusmaogabriels/circx/blob/v0.2.0/src/circx/mkm/reactors/tcat_declared.py) under the included MIT license. Exact source revisions appear in `sources.txt`. Each TCAT repository name begins with `tcat-`.
 
 Run `python -m examples.tcat.adaptive` to compare limited upwind2 and MUSCL
 on the 11-node synthetic switch. This forward example varies the maximum
@@ -182,7 +180,7 @@ separately before interpreting a fit.
 ## Use the installed axial solvers with tcat-fit 0.4.0
 
 The example above keeps its pinned dependencies. In an environment with
-tcat-fit 0.4.0, install this checkout and enable JAX x64 before starting Python.
+tcat-fit 0.4.0, install `circx==0.2.0` and enable JAX x64 before starting Python.
 Use the installed entry points directly. No call to `register()` is needed.
 
 ```python
@@ -193,6 +191,11 @@ def prepare_bed(mech, reactor, run, dt, *, equilibrium=False):
     pin = solver_plugins.canonical("plugin:" + name)
     return axial_fit.prepare(mech, reactor, run, dt, solver=pin)
 ```
+
+For finite kinetics, select `plugin:circx-finite-guarded` to compensate
+reversible rate products and subtraction, or `plugin:circx-finite-adaptive`
+to apply compensation selectively. Both enable the quadratic retry. Compare
+gradients against guarded mode before interpreting an adaptive fit.
 
 Save the pinned solver name and the exact input specification with each fit.
 TCAT checks the installed version and source digest on replay. Use a mirrored

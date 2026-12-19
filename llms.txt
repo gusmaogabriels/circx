@@ -1,7 +1,7 @@
 # circx
 
-circx 0.1.0 provides numerical integration and constraints in JAX.
-[Published solver manual](https://gusmaogabriels.github.io/circx/docs/0.1.0/)
+circx 0.2.0 provides numerical integration and constraints in JAX.
+[Versioned solver manual](https://github.com/gusmaogabriels/circx/tree/v0.2.0/docs/source)
 [Source repository](https://github.com/gusmaogabriels/circx)
 
 - docs/source/getting_started.md: running a general ODE

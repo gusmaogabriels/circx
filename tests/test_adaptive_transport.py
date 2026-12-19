@@ -180,3 +180,53 @@ def test_smooth_upwind2_preserves_unlimited_ramp_and_bounds():
     inc = _upwind_increment(u[:, None], u)
     assert jnp.all(inc >= 0)
     assert jnp.all(inc <= jnp.minimum(u[:, None], u))
+
+
+@pytest.mark.gradient
+def test_transport_replay_transpose_through_pulse():
+    """A nested transport branch used to give a nonzero VJP at zero cotangent."""
+    times = np.arange(2001) * .001
+    pulse = np.interp(times, [0, .064, .068, .320, .324, 2], [1, 1, 3, 3, 1, 1]) / 16
+    feed = jnp.asarray(np.column_stack((pulse, np.zeros_like(pulse))))
+    initial = jnp.tile(feed[0], (40, 1))
+    coverage = jnp.full((40,), .5)
+    v = jnp.asarray(np.random.default_rng(7).normal(size=feed.shape))
+
+    def transport(y, inlet):
+        return cx.replay_transport(
+            y, inlet, .02, jnp.full((2,), .002), jnp.ones(2), .9375,
+            scheme="smooth_muscl", schedule=jnp.ones(1),
+        ).state
+
+    def response(q, inlet, y0, theta0):
+        # Exact backward Euler adsorption root with finite gas storage.
+        a, d = .256 * jnp.exp(q), .016 * jnp.exp(q)
+
+        def step(carry, mid):
+            y, theta = carry
+            first = transport(y, mid)
+            p = first[:, 0] + .02 * theta
+            b = 1 + a * (p + .02) + d
+            h = theta + a * p
+            u = 2 * h / (b + jnp.sqrt(b*b - 4*a*.02*h))
+            gas = first.at[:, 0].set(p - .02*u)
+            z = transport(gas, mid)
+            return (z, u), jnp.stack((z[-1, 0], u[19]))
+
+        return jax.lax.scan(step, (y0, theta0), (inlet[:-1] + inlet[1:]) / 2)[1]
+
+    @jax.jit
+    def tangent(q, *data):
+        return jax.jvp(lambda x: response(x, *data), (q,), (jnp.ones_like(q),))[1]
+
+    @jax.jit
+    def adjoint(q, vec, *data):
+        _, back = jax.vjp(lambda x: response(x, *data), q)
+        return back(vec)[0]
+
+    args = feed, initial, coverage
+    direction = tangent(0., *args)
+    assert np.max(np.abs(direction)) > 1.e-3
+    assert adjoint(0., jnp.zeros_like(v[1:]), *args) == 0.
+    np.testing.assert_allclose(adjoint(0., v[1:], *args), jnp.vdot(direction, v[1:]),
+                               rtol=1.e-9, atol=1.e-11)

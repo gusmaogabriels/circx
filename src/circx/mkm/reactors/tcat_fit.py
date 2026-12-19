@@ -150,6 +150,24 @@ def compile_finite(mech, bed, grid, operators, *, velocity, rate_basis):
     )
 
 
+def compile_finite_guarded(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for compensated finite-inventory mass action."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="finite", startup_seed=True, transport_target=.5, rate_precision="guarded",
+        quadratic_retry=True,
+    )
+
+
+def compile_finite_adaptive(mech, bed, grid, operators, *, velocity, rate_basis):
+    """TCAT entry point for adaptive finite-inventory mass action."""
+    return _inventory_plugin(
+        mech, bed, grid, operators, velocity, rate_basis,
+        chemistry="finite", startup_seed=True, transport_target=.5, rate_precision="adaptive",
+        quadratic_retry=True,
+    )
+
+
 def compile_equilibrium_startup(mech, bed, grid, operators, *, velocity, rate_basis):
     """TCAT entry point for dissociation with a fixed, refined startup."""
     return _inventory_plugin(
