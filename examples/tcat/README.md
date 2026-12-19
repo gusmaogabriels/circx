@@ -30,7 +30,7 @@ observations within that case.
 ## Try limited second-order transport
 
 Run `python -m examples.tcat.run --limited --fit` from the repository root.
-The optional JAX transport path in circx 0.2.1
+The optional JAX transport path in circx 0.2.2
 uses a conservative flux limiter, species-specific dispersion and two-stage
 Runge–Kutta transport. In variable-speed mode it evaluates the velocity
 inside the face flux. Both formulations solve the interior gas and surface
@@ -152,7 +152,7 @@ and [startup issue 5](https://github.com/gusmaogabriels/circx/issues/5).
 
 ## Provenance
 
-The bundled [five-step axial model](https://github.com/TransientCatalysis/tcat-data-standard/blob/9e47721d8fa3768ee878f10e1968e3ef19cc083f/examples/model-spec-co-ox-axial-tst.json) by A. J. Medford and the TransientCatalysis collaboration is reproduced unchanged under its declared [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. Its SHA-256 is `306b800fd7344c26ebda1315ea128470ddc493cd9b7561188817d5361d880349`. The upstream repository notice is included in `inputs/LICENSE`. The example builds on the [circx axial implementation](https://github.com/gusmaogabriels/circx/blob/v0.2.1/src/circx/mkm/reactors/tcat_declared.py) under the included MIT license. Exact source revisions appear in `sources.txt`. Each TCAT repository name begins with `tcat-`.
+The bundled [five-step axial model](https://github.com/TransientCatalysis/tcat-data-standard/blob/9e47721d8fa3768ee878f10e1968e3ef19cc083f/examples/model-spec-co-ox-axial-tst.json) by A. J. Medford and the TransientCatalysis collaboration is reproduced unchanged under its declared [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. Its SHA-256 is `306b800fd7344c26ebda1315ea128470ddc493cd9b7561188817d5361d880349`. The upstream repository notice is included in `inputs/LICENSE`. The example builds on the [circx axial implementation](https://github.com/gusmaogabriels/circx/blob/v0.2.2/src/circx/mkm/reactors/tcat_declared.py) under the included MIT license. Exact source revisions appear in `sources.txt`. Each TCAT repository name begins with `tcat-`.
 
 Run `python -m examples.tcat.adaptive` to compare limited upwind2 and MUSCL
 on the 11-node synthetic switch. This forward example varies the maximum
@@ -180,7 +180,7 @@ separately before interpreting a fit.
 ## Use the installed axial solvers with tcat-fit 0.4.0
 
 The example above keeps its pinned dependencies. In an environment with
-tcat-fit 0.4.0, install `circx==0.2.1` and enable JAX x64 before starting Python.
+tcat-fit 0.4.0, install `circx==0.2.2` and enable JAX x64 before starting Python.
 Use the installed entry points directly. No call to `register()` is needed.
 
 ```python
@@ -196,6 +196,30 @@ For finite kinetics, select `plugin:circx-finite-guarded` to compensate
 reversible rate products and subtraction, or `plugin:circx-finite-adaptive`
 to apply compensation selectively. Both enable the quadratic retry. Compare
 gradients against guarded mode before interpreting an adaptive fit.
+
+To select another finite-rate stencil in tcat-fit 0.4.0, keep
+`convection="upwind2"` and `outlet="psu"` in the TCAT reactor and use
+one of the following solver names. Each plugin replaces the transport
+reconstruction explicitly. These four use standard rate arithmetic.
+
+| TCAT name before pinning | Resolved transport |
+| --- | --- |
+| `plugin:circx-finite-oweno3` | `oweno3` |
+| `plugin:circx-finite-smooth-koren` | `smooth_koren` |
+| `plugin:circx-finite-weno5z` | `weno5z` |
+| `plugin:circx-finite-muscl-outlet` | `muscl_outlet` |
+
+```python
+pin = solver_plugins.canonical("plugin:circx-finite-oweno3")
+prepared = axial_fit.prepare(mech, reactor, run, dt, solver=pin)
+assert prepared.integrate.contract["transport"] == "oweno3"
+```
+
+A finite plugin requires a fully kinetic declaration. In this version
+of tcat-fit the plugin interface uses the clean start. A reactor prepared
+with a different initial bed needs that state supplied explicitly through
+the [direct interface](../../docs/source/axial_options.md). Compare the
+same initial states, inlet knots and reading times when changing solvers.
 
 Save the pinned solver name and the exact input specification with each fit.
 TCAT checks the installed version and source digest on replay. Use a mirrored

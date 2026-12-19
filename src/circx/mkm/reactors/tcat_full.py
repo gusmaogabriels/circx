@@ -247,6 +247,18 @@ class FullTCATModel:
     n_rate_slots: int
     temperature_mode: str
 
+    def schur_layout(self):
+        """Return the gas/surface layout for opt-in implicit linear solves.
+
+        Pass this object as ``newton_linear_layout`` to ``qb_ode.build_integrator``.
+        For the exact Radau3 derivative, additionally use ``stage_ad="implicit"``,
+        ``stage_jacobian="blocks"`` and ``stage_linear_solve=layout.lift_stages(3).solve``.
+        The stage count must match the chosen tableau.
+        """
+        from ...core.solvers.gas_surface import GasSurfaceLayout
+        _, gases, nodes, surfaces = self.layout
+        return GasSurfaceLayout(nodes, gases, surfaces)
+
 
 def build_full_model(mech, bed, grid, operators, *, temperature=None,
                      rate_constants=None, transport=None,

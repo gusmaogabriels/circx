@@ -10,7 +10,7 @@ from tests.test_guarded_rates import adsorption
 from tests.test_finite_inventory import compile_finite
 
 jax.config.update('jax_enable_x64', True)
-SCHEMES = ('weno5z', 'muscl_outlet')
+SCHEMES = ('weno5z', 'muscl_outlet', 'oweno3', 'smooth_koren')
 
 
 @pytest.mark.verification
@@ -175,3 +175,48 @@ def test_independent_tracer(scheme):
     y, ok = jax.jit(jax.vmap(advance))(jnp.array([0., 1.e-99, .1, 1.]))
     assert ok.all()
     np.testing.assert_allclose(y - y[:1], 0., rtol=0., atol=2.e-15)
+
+
+@pytest.mark.parametrize("scheme", SCHEMES)
+def test_explicit_plugin_stencil(scheme):
+    from circx.mkm.reactors import tcat_fit
+
+    mech, bed, grid, op = adsorption()
+    grid.n_nodes, grid.convection, grid.spacing = 6, "upwind2", lambda length: length/5
+    op.update(P_half=np.zeros((2, 5, 5)), q_half=np.zeros((2, 5)), gradient=np.zeros((5, 6)))
+    fn = getattr(tcat_fit, "compile_finite_" + scheme)
+    kwargs = dict(rate_basis="per-site", velocity="psu-variable")
+    solver, _ = fn(mech, bed, grid, op, **kwargs)
+    assert solver.contract["transport"] == scheme and grid.convection == "upwind2"
+    assert solver.contract["rate_precision"] == "standard"
+    grid.convection = "upwind1"
+    with pytest.raises(ValueError, match="upwind2"):
+        fn(mech, bed, grid, op, **kwargs)
+
+
+@pytest.mark.parametrize("scheme", ["oweno3", "smooth_koren"])
+def test_compact_stencils(scheme):
+    from circx.core.integration.transport import _smooth_koren, _oweno3
+
+    with pytest.raises(ValueError, match="four nodes"):
+        stage(jnp.zeros((3, 1)), None, .1, jnp.zeros(1), jnp.ones(1), scheme="oweno3")
+    # Smooth linear profile and a jump on either side of an otherwise flat stencil.
+    for slope in (-.2, 0., .2):
+        np.testing.assert_allclose(_smooth_koren(slope, slope), slope/2)
+        np.testing.assert_allclose(_oweno3(slope, slope, slope), slope/2)
+        np.testing.assert_allclose(_smooth_koren(-slope, slope), 0.)
+        np.testing.assert_allclose(_oweno3(slope, 0., 0.), 0., atol=1e-12)
+        np.testing.assert_allclose(_oweno3(0., 0., slope), 0., atol=1e-12)
+    # Manufactured nonlinear flux on a monotone subinterval. No boundary or
+    # extremum enters the spatial order estimate.
+    errors = []
+    for n in [32, 64, 128, 256]:
+        x = jnp.arange(n) / n
+        y = .2 + .08*jnp.sin(2*jnp.pi*x)
+        _, ok, net, alpha = stage(y[:, None], None, .025, jnp.zeros(1),
+                                  jnp.ones(1), .75, scheme=scheme)
+        rhs = (jnp.roll(net[:, 0], 1) - net[:, 0])*n/.025
+        exact = -.75*.08*2*jnp.pi*jnp.cos(2*jnp.pi*x)/(1-y)**2
+        assert ok and alpha.min() == 1
+        errors.append(float(jnp.mean(abs(rhs-exact)[(x < .125) | (x > .875)])))
+    assert min(np.log2(np.array(errors[:-1])/np.array(errors[1:]))) > 2.7

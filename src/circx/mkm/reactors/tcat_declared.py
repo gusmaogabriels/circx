@@ -15,6 +15,7 @@ from numbers import Integral, Real
 import jax
 import jax.numpy as jnp
 
+from circx.core.integration.transport import HIGHER_SCHEMES
 from circx.core.solvers.declared_node import build_declared_node
 
 
@@ -154,7 +155,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                              transport_substeps=None, startup_refinement=None,
                              startup_seed=False, transport_target=.85,
                              rate_precision='standard', log_speed_steps=(),
-                             quadratic_retry=False, rate_rtol=None):
+                             quadratic_retry=False, rate_rtol=None,
+                             inventory_stencil=None):
     """Return TCAT-compatible ``integrate`` and ``outlet`` functions.
 
     All four numerical call inputs remain live: ``k`` is the fully packed
@@ -166,6 +168,10 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     Use chemistry='finite' for a fully kinetic mass-action declaration with
     diagonal gas exchange. This requires the inventory path and an empty QE
     set. All forward and reverse slots remain live, including derived slots.
+
+    inventory_stencil selects an explicit high-resolution reconstruction
+    for an upwind2 grid supplied by TCAT. Only inventory transport supports
+    this override. The resolved name is recorded in integrate.contract.
 
     With finite chemistry, rate_precision='guarded' evaluates mass-action
     products and net rates using compensated float64 arithmetic. Optionally
@@ -258,9 +264,16 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         raise ValueError('unsupported velocity mode')
     if rate_basis not in ('per-catalyst-mass', 'per-site'):
         raise ValueError('unsupported rate_basis')
-    if grid.convection not in ('upwind2', 'upwind1', 'centred', 'muscl', 'muscl_outlet', 'weno5z') or grid.outlet not in ('psu', 'convective'):
+    convection = grid.convection
+    if inventory_stencil is not None:
+        if convection != 'upwind2' or inventory_stencil not in HIGHER_SCHEMES:
+            raise ValueError('inventory_stencil requires an upwind2 grid and a supported reconstruction')
+        convection = inventory_stencil
+    if convection not in ('upwind2', 'upwind1', 'centred', 'muscl', *HIGHER_SCHEMES) or grid.outlet not in ('psu', 'convective'):
         raise ValueError('unsupported transport declaration')
-    if grid.convection == 'weno5z' and n < 5:
+    if convection == 'oweno3' and n < 4:
+        raise ValueError('oweno3 needs at least four nodes including the inlet')
+    if convection == 'weno5z' and n < 5:
         raise ValueError('weno5z needs at least five nodes including the inlet')
     if tuple(operators['species']) != gas:
         raise ValueError('operators species order must equal mech.gas')
@@ -295,8 +308,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     if scheme == 'inventory' and not eligible:
         raise ValueError('inventory requires dissociation, mirrored outlet and dispersion')
     inventory = eligible and scheme != 'cn'
-    if grid.convection in ('muscl', 'muscl_outlet', 'weno5z') and not inventory:
-        raise ValueError(f"{grid.convection} requires the inventory transport scheme")
+    if convection in ('muscl', *HIGHER_SCHEMES) and not inventory:
+        raise ValueError(f"{convection} requires the inventory transport scheme")
     if not isinstance(startup_seed, bool) or (startup_seed and not kinetic_only):
         raise ValueError('startup_seed is a boolean option for finite chemistry')
     if not 0 < transport_target <= .85 or (transport_target != .85 and
@@ -494,8 +507,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         else:
             count = int(transport_substeps)
         schedule = jnp.full((count,), 1. / count, dtype=fo.dtype)
-        stencil = (grid.convection if grid.convection in ('muscl_outlet', 'weno5z')
-                   else 'smooth_' + grid.convection)
+        stencil = (convection if convection in HIGHER_SCHEMES
+                   else 'smooth_' + convection)
     elif scaled is not None:
         node = build_scaled_node(mech, scaled, activity, domain, residual_atol, iterations)
     else:

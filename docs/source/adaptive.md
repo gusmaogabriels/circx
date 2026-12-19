@@ -133,30 +133,43 @@ At limiter switches the active derivative can change abruptly.
 
 ### Experimental higher-order axial transport
 
+See [axial solver options](axial_options.md) for compact stencils, TCAT
+entry points, derivative checks and timing guidance.
+
 Use `scheme="weno5z"` on a uniform grid with at least five nodes, counting
 the inlet if present. This reconstructs the positive-flow advective flux
-with [WENO-Z](https://doi.org/10.1016/j.jcp.2007.11.038) in the interior.
-The reconstruction uses squared weights for the smoothness correction
-and a small relative regularization. Fifth order applies to smooth spatial
-advection with inactive limits. Dispersion and the RK2 transport advance
+with [WENO-Z (Borges et al., 2008)](https://doi.org/10.1016/j.jcp.2007.11.038)
+in the interior. The weights use the
+[Jiang–Shu smoothness indicators](https://doi.org/10.1006/jcph.1996.0130)
+with a squared WENO-Z correction and a small relative regularization.
+Fifth order applies to smooth spatial advection with inactive limits.
+Dispersion and the [two-stage SSP Runge–Kutta advance](https://doi.org/10.1137/S003614450036757X)
 remain second order. Finite-inventory backward Euler kinetics remain
 first order in time.
 
 For an open bed, the inlet face stays prescribed. The first interior
 face uses a regularized harmonic slope. Both terminal faces repeat one
-upwind-biased advective flux computed from the last three nodes. This
+upwind-biased advective flux computed from the last three nodes. For
+nodal fluxes $f_i$ ending at node $N$, the candidate before limiting is
+$(-f_{N-2}+5f_{N-1}+2f_N)/6$. The coefficients come from the third-order
+upwind reconstruction in [Shu (1997)](https://ntrs.nasa.gov/api/citations/19980007543/downloads/19980007543.pdf#page=14).
+CircX repeats that candidate on the two terminal faces. This
 leaves the outlet half-cell with zero net advection and zero dispersive
 flux through the exit. With zero dispersion that half-cell receives no
 transport signal. Use the penultimate cell to diagnose transport in that
 limit. The open-grid control `scheme="muscl_outlet"` uses the same boundary
-treatment and safety checks with smooth MUSCL slopes in the interior.
+treatment and safety checks with a regularized interior slope in the
+[MUSCL family (van Leer, 1979)](https://doi.org/10.1016/0021-9991%2879%2990145-1).
 
 Both choices limit the advective candidate to between zero and 1.5
 times its donor flux. Each species first limits its own correction.
-A shared face factor then protects the remaining carrier inventory. With
-frozen velocity, the limiter also checks the current component ranges
-including the inlet, with roundoff allowance. Variable velocity can
-change component extrema. Always check the returned success flag.
+A shared face factor then protects the remaining carrier inventory.
+This two-stage correction is specific to CircX. The principle of limiting
+the flux difference from a conservative low-order update follows
+[flux-corrected transport (Zalesak, 1979)](https://doi.org/10.1016/0021-9991%2879%2990051-2).
+With frozen velocity, the limiter also checks the current component
+ranges including the inlet, with roundoff allowance. Variable velocity
+can change component extrema. Always check the returned success flag.
 Limiters can change branches. Test sensitivities on a fixed schedule
 and refine the grid and time step independently.
 
@@ -176,6 +189,11 @@ derivative can depend on the direction of perturbation. Use one-sided
 checks when a perturbation introduces an absent species. Near carrier
 depletion, variable velocity can require many substeps. Prefer double
 precision and check the step budget and mass balance.
+
+The [outlet sensitivity benchmark](examples/outlet_sensitivity.md) shows how
+to distinguish a change in the interior reconstruction from a change at the
+exit. It includes a fine-grid case in which the original scheme is more
+accurate.
 
 ### Differentiate a fit through transport
 

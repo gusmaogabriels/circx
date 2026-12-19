@@ -8,6 +8,7 @@ from importlib import import_module
 from ._version import __version__
 
 _EXPORTS = {
+    "compile_residual_jacobian": (".mkm.inverse.fused", "compile_residual_jacobian"),
     "SpatialDiscovery": (".mkm.inverse.discovery", "SpatialDiscovery"),
     "GaussianPrecision": (".mkm.inverse.budgets", "GaussianPrecision"),
     "lump_unimolecular": (".mkm.inverse.lumping", "lump_unimolecular"),
