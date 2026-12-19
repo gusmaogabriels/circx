@@ -14,6 +14,7 @@
 ### Transport and performance
 
 - Add conservative limited transport with checks on gas inventories and carrier availability. Refine the time step and spatial grid independently to assess accuracy.
+- Correct a reverse-mode derivative error in nested transport replay on CPU. A pulse regression checks the forward and reverse derivatives and a zero cotangent.
 - Compile Lobatto collocation and the structured linear solver layout with JAX.
 - Add fixed buffers for repeated CSP solves. The CSP convenience wrapper now times a single call. Use `benchmark=True` for its previous warm timing protocol.
 
