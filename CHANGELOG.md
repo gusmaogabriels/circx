@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3
+
+- Fix cross-species interference in standalone `upwind1`, `upwind2` and `muscl` transport. Each species now has its own inventory limit. The carrier reserve still applies to the mixture. Stabilize differentiation at trace inventories.
+- Prevent negative reconstructed outflow and spurious advection through a closed inlet in standalone `upwind2`. Keep the mirrored outlet. See [transport and replay](docs/source/adaptive.md#conservative-transport-and-replay) for which results can change.
+- Correct [right null-space dimensions](docs/source/subspaces.md) and apply the requested singular-value cutoff consistently to the projected gas matrix.
+- Tighten [uncertainty checks](docs/source/measurements.md) for targets that depend on a parameter whose input column is exactly zero. Numerical rank and leakage thresholds still depend on scale.
+
+[Compare changes since 0.2.2](https://github.com/gusmaogabriels/circx/compare/v0.2.2...v0.2.3)
+
 ## 0.2.2
 
 - Add opt-in `oweno3` and `smooth_koren` reconstructions with conservative species and carrier limits. Keep the existing transport defaults.

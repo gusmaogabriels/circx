@@ -33,49 +33,16 @@ def _flux_cap_jvp(primals, tangents):
 
 
 def protect(y, volume, low, high, weights, open_end=True):
-    """Row j is a cell inventory. Faces i and i+1 bound cell i."""
+    """Limit each species, then enforce the weighted carrier reserve.
 
-    def divergence(f):
-        return f[:-1] - f[1:] if open_end else jnp.roll(f, 1, axis=0) - f
+    The final return value is the smallest multiplier per face. Use the
+    returned flux for balances since multipliers can differ by species.
+    """
 
-    v = volume[:, None]
-    base = y * v + divergence(low)
-    # Carrier slack has the opposite weighted change from the reactive gases.
-    # Keep a representable gap from the carrier boundary even in float32.
-    guard = 8 * jnp.finfo(y.dtype).eps
-    floor = max(FLOOR, guard)
-    budget = jnp.column_stack((base, volume * (1 - floor) - base @ weights))
-    delta = high - low
-    aug = jnp.column_stack((delta, -(delta @ weights)))
-    left = aug[:-1] if open_end else jnp.roll(aug, 1, axis=0)
-    right = aug[1:] if open_end else aug
-    debit = jnp.maximum(-left, 0.0) + jnp.maximum(right, 0.0)
-    # Safe denominator in both branches is essential for reverse-mode AD.
-    limit = min(RESERVE, 1.0 - guard) * budget
-    cap = jnp.where(debit <= limit, 1.0, limit / jnp.where(debit > 0.0, debit, 1.0))
-    # The left face can only drain the cell if its correction is negative.
-    lcap = jnp.min(jnp.where(left < 0.0, cap, 1.0), axis=1)
-    rcap = jnp.min(jnp.where(right > 0.0, cap, 1.0), axis=1)
-    if open_end:
-        alpha = jnp.minimum(jnp.r_[1.0, rcap], jnp.r_[lcap, 1.0])
-        # Equal outgoing and incoming advective flux at the mirrored end.
-        alpha = alpha.at[-2:].set(jnp.min(alpha[-2:]))
-        # If the first internal correction is suppressed, also restrict
-        # the centred inlet closure. Otherwise pure advection into an
-        # empty bed can stall with zero flux through both faces.
-        alpha = alpha.at[0].set(jnp.minimum(alpha[0], alpha[1]))
-    else:
-        alpha = jnp.minimum(rcap, jnp.roll(lcap, -1))
-    corrected = alpha[:, None] * delta
-    new = (base + divergence(corrected)) / v
-    ok = (
-        jnp.all(budget >= 0.0)
-        & jnp.all(jnp.isfinite(new))
-        & jnp.all(new >= 0.0)
-        & jnp.all(new @ weights < 1.0)
-        & jnp.all((alpha >= 0.0) & (alpha <= 1.0))
-    )
-    return new, ok, low + corrected, alpha
+    # Limit withdrawals separately for independent species. Only the
+    # weighted carrier reserve can require reducing the combined transfer.
+    return _protect_higher(y, volume, low, high, weights, open_end, None,
+                           link_inlet=True)
 
 
 def _face_caps(delta, lower, upper, open_end):
@@ -99,7 +66,7 @@ def _face_caps(delta, lower, upper, open_end):
     return caps.at[-2:].set(jnp.minimum(caps[-2], caps[-1]))
 
 
-def _protect_higher(y, volume, low, high, weights, open_end, bounds):
+def _protect_higher(y, volume, low, high, weights, open_end, bounds, *, link_inlet=False):
     """Limit each gas separately before computing the shared carrier debit."""
     def divergence(f):
         return f[:-1] - f[1:] if open_end else jnp.roll(f, 1, axis=0) - f
@@ -113,12 +80,18 @@ def _protect_higher(y, volume, low, high, weights, open_end, bounds):
     delta = high - low
     component = _face_caps(delta, margin * lower,
                            None if upper is None else margin * upper, open_end)
+    if open_end and link_inlet:
+        # Restrict the centred inlet correction with the first interior
+        # face of that species, so a clean bed still admits an inlet pulse.
+        component = component.at[0].set(jnp.minimum(component[0], component[1]))
     transfer = component * delta
     slack = volume * (1 - max(FLOOR, guard)) - base @ weights
     # Reserve a few extra ulps on corrections for strict carrier checks
     # on replay. A constant field requires no correction.
     available = jnp.maximum(0., margin * slack - .5 * guard * volume)
     shared = _face_caps(-(transfer @ weights), available, None, open_end)
+    if open_end and link_inlet:
+        shared = shared.at[0].set(jnp.minimum(shared[0], shared[1]))
     corrected = shared[:, None] * transfer
     new = (base + divergence(corrected)) / v
     ok = (jnp.all(lower >= 0.) & jnp.all(slack >= 0.)
@@ -427,9 +400,16 @@ def stage(y, inlet, co, fo, weights, carrier_feed=None, *, scheme="upwind2"):
         elif scheme == "upwind1":
             face = adv[:-1]
         else:
-            # Centre the derivative at node one using the inlet and node two.
-            face = jnp.vstack((1.5 * adv[1] - 0.5 * adv[2],
-                               adv[1:-1] + 0.5 * (adv[1:-1] - adv[:-2])))
+            # Keep the centred inlet when two interior cells are available.
+            # The mirrored half-cell cannot supply a second interior value.
+            first = 1.5 * adv[1] - 0.5 * adv[2] if len(y) > 2 else adv[0]
+            face = jnp.vstack((first, adv[1:-1] + 0.5 * (adv[1:-1] - adv[:-2])))
+            # A repeated exit cancels in the last cell's balance even if
+            # reconstruction would create inflow. Bound advection before
+            # adding dispersion. A closed inlet has no interior tangent.
+            first = jnp.where(adv[0] > 0., jnp.clip(first, 0., 1.5 * adv[0]), 0.)
+            last = jnp.where(adv[-2] > 0., jnp.maximum(face[-1], 0.), 0.)
+            face = face.at[0].set(first).at[-1].set(last)
         high = face - fo * jump
         # Half-volume outlet, zero diffusive exit and zero convective divergence there.
         low = jnp.vstack((low, adv[-2]))

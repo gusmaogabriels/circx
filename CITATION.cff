@@ -9,7 +9,7 @@ authors:
   - family-names: Medford
     given-names: Andrew J.
     orcid: https://orcid.org/0000-0001-8311-9581
-version: "0.2.2"
+version: "0.2.3"
 repository-code: "https://github.com/gusmaogabriels/circx"
-url: "https://github.com/gusmaogabriels/circx/releases/tag/v0.2.2"
+url: "https://github.com/gusmaogabriels/circx/releases/tag/v0.2.3"
 license: MIT

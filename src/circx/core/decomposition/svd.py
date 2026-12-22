@@ -1,41 +1,30 @@
 import jax.numpy as jnp
 
 
+def _subspaces(M, threshold):
+    u, s, vt = jnp.linalg.svd(M, full_matrices=True)
+    rank = int(jnp.count_nonzero((s >= threshold) & (s > 0)))
+    v = vt.conj().T
+    return u[:, :rank], u[:, rank:], v[:, :rank], v[:, rank:], s[:rank]
+
+
 def get_svd(M, threshold=1e-12):
-    u, s, vt = jnp.linalg.svd(M)
-    s = jnp.concatenate((s, jnp.zeros(u.shape[1] - len(s))))
-    sv = jnp.concatenate((s, jnp.zeros(jnp.max(jnp.array([0, vt.T.shape[1] - len(s)])))))
-    Un = u[:, s < threshold]
-    Ur = u[:, s >= threshold]
-    S = jnp.diag((s[:Ur.shape[1]]))
-    Sinv = jnp.diag(jnp.reciprocal(s[s >= threshold]))
-    if vt.T.shape[1] > len(s):
-        Vr = vt.T[:, sv >= threshold]
-        Vn = vt.T[:, sv < threshold]
-    else:
-        Vr = vt.T
-        Vn = jnp.empty([1, 1])
-    return {'Ur': Ur, 'Un': Un, 'S': S, 'Sinv': Sinv, 'Vr': Vr, 'Vn': Vn}
+    """Retain positive singular values at or above the absolute threshold."""
+    Ur, Un, Vr, Vn, singular = _subspaces(M, threshold)
+    return {
+        'Ur': Ur, 'Un': Un, 'Vr': Vr, 'Vn': Vn,
+        'S': jnp.diag(singular), 'Sinv': jnp.diag(jnp.reciprocal(singular)),
+    }
 
 
 def decompose_stoichiometry(M, nobs, prec=1e-12):
-    # Surface sub-block SVD: M[nobs:, :]
-    u, s, vt = jnp.linalg.svd(M[nobs:, :])
-    Vrl = vt.T[:, :jnp.sum(s > prec)]
-    Vnl = vt.T[:, jnp.sum(s > prec):]
-    Url = u[:, :jnp.sum(s > prec)]
-    Unl = u[:, jnp.sum(s > prec):]
-
-    # Gas sub-block SVD: M[:nobs, :]
-    u, s, vt = jnp.linalg.svd(M[:nobs, :])
-    Vro = vt.T[:, :jnp.sum(s > prec)]
-    Vno = vt.T[:, jnp.sum(s > prec):]
-    Uro = u[:, :jnp.sum(s > prec)]
-    Uno = u[:, jnp.sum(s > prec):]
+    """Use the same absolute cutoff for surface, gas and projected gas blocks."""
+    Url, Unl, Vrl, Vnl, _ = _subspaces(M[nobs:, :], prec)
+    Uro, Uno, Vro, Vno, _ = _subspaces(M[:nobs, :], prec)
 
     # PSSH projection
     Mpssh = M[:nobs, :] @ Vnl
-    svd_pssh = get_svd(Mpssh)
+    svd_pssh = get_svd(Mpssh, threshold=prec)
 
     return {
         'Vrl': Vrl,
