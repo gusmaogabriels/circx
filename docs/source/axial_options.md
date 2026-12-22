@@ -48,7 +48,7 @@ For the direct compiler, pass `inventory_stencil="oweno3"` with
 and `outlet="psu"`. A conflicting convection declaration raises an error.
 The returned `integrate.contract["transport"]` records the actual stencil.
 A compatible custom grid can declare a CircX stencil directly without an
-override. The four additional [TCAT entry points](https://github.com/gusmaogabriels/circx/blob/v0.2.2/examples/tcat/README.md#use-the-installed-axial-solvers-with-tcat-fit-040)
+override. The four additional [TCAT entry points](https://github.com/gusmaogabriels/circx/blob/v0.2.3/examples/tcat/README.md#use-the-installed-axial-solvers-with-tcat-fit-040)
 are for finite kinetics. A quasi-equilibrium or pseudo-steady-state
 hypothesis changes the model. Fit each declaration independently with
 consistent initial states and the same observation operator.

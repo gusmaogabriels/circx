@@ -131,6 +131,23 @@ advance returns NaN states. Check success before replay. Replay checks both
 stages again and keeps the fractions fixed for JAX differentiation.
 At limiter switches the active derivative can change abruptly.
 
+Starting with 0.2.3 the three schemes above limit each species separately
+before checking the shared carrier reserve. This keeps a trace gas from
+limiting an independent species at fixed speed with spare carrier.
+Variable speed and a binding carrier reserve can still couple the gases.
+Use the actual face transfers for balances. The internal per-face limiter
+diagnostic reports the smallest multiplier across species.
+
+For open `upwind2`, the centred inlet advection is bounded between zero
+and 1.5 times the prescribed donor flux. With just one interior cell and
+the outlet half-cell, the inlet uses the prescribed donor directly.
+The last two faces share a nonnegative advective flux. Dispersion is
+added separately and can have either sign. The mirrored outlet still has
+zero advective divergence. At zero donor flux the boundary uses a closed
+branch. Check a one-sided perturbation when opening a feed.
+Results and sensitivities can change where these limits apply.
+The smooth and experimental higher-order schemes use separate reconstructions.
+
 ### Experimental higher-order axial transport
 
 See [axial solver options](axial_options.md) for compact stencils, TCAT

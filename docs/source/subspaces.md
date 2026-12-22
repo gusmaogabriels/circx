@@ -3,6 +3,11 @@
 
 A singular-value decomposition creates orthonormal coordinate systems for species changes and reaction-rate combinations.
 
+During model construction, `decompose_stoichiometry` uses the same absolute
+cutoff `prec` for the gas, surface and projected gas matrices. It retains
+positive singular values at or above that cutoff. A full-column-rank matrix
+has a right null basis with zero columns.
+
 
 ```{math}
 :label: eq-subspaces-1

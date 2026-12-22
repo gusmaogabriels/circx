@@ -9,11 +9,11 @@ you a number to check after your first solve.
 In a Python 3.11 or newer environment, install the release used in this manual.
 
 ```sh
-python -m pip install circx==0.2.2
+python -m pip install circx==0.2.3
 circx --version
 ```
 
-The version command prints `0.2.2`.
+The version command prints `0.2.3`.
 
 ## Run the model
 

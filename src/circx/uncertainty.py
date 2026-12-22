@@ -47,7 +47,9 @@ def physical_uncertainty(
 
     rcond is relative to the largest singular value, even for information.
     A target must be estimable at all three cutoffs to receive finite
-    covariance. Unsupported diagonals are infinite and cross terms are NaN.
+    covariance. For exactly zero input columns, the relative leakage
+    tolerance is capped at the target gradient's roundoff scale.
+    Unsupported diagonals are infinite and cross terms are NaN.
     """
     M = _real(matrix, "matrix")
     D = _real(target_jacobian, "target_jacobian")
@@ -105,7 +107,15 @@ def physical_uncertainty(
         return np.linalg.norm(residual, axis=1) / np.linalg.norm(normalized, axis=1)
 
     errors = np.array([leakage(r) for r in ranks])
-    stable = np.all(errors <= tol, axis=0)
+    # A zero column gives a coordinate null vector without an SVD. Allow
+    # cancellation error in composed targets such as H - T*S at a pivot.
+    structural = normalized[:, np.all(M == 0, axis=0)]
+    roundoff = 8 * np.finfo(float).eps * D.shape[1]
+    unsupported = np.linalg.norm(structural, axis=1) > (
+        roundoff * np.linalg.norm(normalized, axis=1)
+    )
+    estimable = (errors[1] <= tol) & ~unsupported
+    stable = np.all(errors <= tol, axis=0) & ~unsupported
     r = ranks[1]
     if np.linalg.norm((vt[:r] @ (count * g)) / s[:r]) > limit:
         raise ValueError("nonstationary score in retained uncertainty units")
@@ -116,4 +126,4 @@ def physical_uncertainty(
     cov = np.full((len(D), len(D)), np.nan)
     np.fill_diagonal(cov, np.inf)
     cov[np.ix_(stable, stable)] = resolved
-    return TargetUncertainty(method, s, cutoffs, ranks, errors[1], errors[1] <= tol, stable, cov)
+    return TargetUncertainty(method, s, cutoffs, ranks, errors[1], estimable, stable, cov)

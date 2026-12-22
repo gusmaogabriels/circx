@@ -303,10 +303,22 @@ Numerical rank excludes singular values at or below
 $8\epsilon\max(m,n)s_{\max}$ for a whitened matrix of shape $m$ by $n$.
 For a supplied information matrix the analogous floor applies to its
 eigenvalues before taking square roots. Here $\epsilon$ is float64 machine
-precision. Target leakage below `null_tol` is treated as negligible.
-Inspect the leakage and vary the parameter scales near this threshold.
-An exact nonzero component along a null direction precludes a finite
-linearized variance even if the numerical test misses it.
+precision. For exactly zero columns of the input matrix, relative target
+leakage must also be at most $8n\epsilon$, where $n$ is the number of
+parameters. This allows cancellation at roundoff in derived targets such
+as $H-T_0 S$ while rejecting larger unsupported components. For example,
+observing only $x$ cannot determine $x+y$, even after writing $y=10^{-11}q$.
+For other directions the numerical test treats leakage below `null_tol`
+as negligible. A known nonzero component along any exact null direction
+precludes a finite linearized variance even when the numerical test misses it.
+
+Compare fits in a common dimensionless basis. For a fixed nonsingular linear
+map $q=Tz$, transform the whitened Jacobian and target rows to $J_q T$ and
+$D_q T$. Transform the score to $T^\mathsf{T}g_q$ and information to
+$T^\mathsf{T}I_q T$. A nonlinear map also adds score-dependent terms to
+the observed Hessian away from a stationary point. Evaluate derivatives
+directly in the reference basis when possible. A coordinate change cannot
+recover digits already lost in a poorly scaled Jacobian or Gram matrix.
 
 ## Which kinetic steps can be simplified during fitting?
 
