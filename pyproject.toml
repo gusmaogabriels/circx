@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE", "DATA-SOURCES.md"]
-authors = [{name = "Gabriel S. Gusmão", email = "gusmaogabriels@gmail.com"}]
+authors = [{name = "Gabriel S. Gusmão"}]
 classifiers = [
   "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3",
@@ -18,15 +18,15 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Chemistry",
 ]
 dependencies = [
-  "jax>=0.8.2,<0.9", "jaxlib>=0.8.2,<0.9", "numpy>=2,<3",
+  "jax>=0.8.2", "jaxlib>=0.8.2", "numpy>=2,<3",
   "optax>=0.2.6,<0.3", "diffrax>=0.7.2,<0.8", "equinox>=0.13.8,<0.14",
   "pydantic>=2.11,<3",
 ]
 
 [project.urls]
 Repository = "https://github.com/gusmaogabriels/circx"
-Documentation = "https://github.com/gusmaogabriels/circx/tree/v0.2.3/docs/source"
-Changelog = "https://github.com/gusmaogabriels/circx/blob/v0.2.3/CHANGELOG.md"
+Documentation = "https://github.com/gusmaogabriels/circx/tree/v0.3.0/docs/source"
+Changelog = "https://github.com/gusmaogabriels/circx/blob/v0.3.0/CHANGELOG.md"
 Issues = "https://github.com/gusmaogabriels/circx/issues"
 
 [project.optional-dependencies]

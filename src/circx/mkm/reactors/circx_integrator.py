@@ -167,7 +167,19 @@ def _scan_solve(mkm, n_iter, budget, nobs, second_order, chord, ift, backend,
         dxl_r = -_solve_ranksafe(J_ll_r / sc, rhs / sc)
         dxl = _site_close_incr(mkm, dxl_r)
 
-        return gas_rates, dxl
+        curvature = None
+        if err_control is None:
+            # Reuse the predictor Jacobian along the PSSH tangent. Undo
+            # its common rate scaling, including changing total gas flow
+            # in the mole-fraction tangent. No forward AD through mkm.r.
+            direction = jnp.concatenate((dx_df @ gas_rates, dxl))
+            dr = (direction @ dr_dx) * jnp.exp(jax.lax.stop_gradient(jnp.max(mp[0])))
+            if steady_gas_rates:
+                # The internal weighted projection depends on the rates.
+                _, curvature = jax.jvp(gas_source, (r,), (dr,))
+            else:
+                curvature = gas_source(dr)
+        return gas_rates, dxl, curvature
 
     _pssh_iters = max(n_iter, 3)
     _ift_solve = _make_implicit_pssh_theta_arg(mkm, _pssh_iters) if ift else None
@@ -299,7 +311,7 @@ def _scan_solve(mkm, n_iter, budget, nobs, second_order, chord, ift, backend,
         y = jnp.concatenate((
             jnp.where(dead_in, jax.lax.stop_gradient(fg_in), fg_in),
             y[nobs:]))
-        gr1, dxl = _rates_and_jac(y)
+        gr1, dxl, curvature = _rates_and_jac(y)
         if ift:
             # Gradient mode: the warm-start Jacobian solve inside
             # _rates_and_jac is near-singular post-front (cond ~ 1e16); its
@@ -351,6 +363,17 @@ def _scan_solve(mkm, n_iter, budget, nobs, second_order, chord, ift, backend,
         wg = max_rel_dxg * jnp.abs(fg0) + atol_g
         tau_rel = jnp.min(wg / (jnp.abs(gr1_ctrl) + 1e-30))
         tau = jnp.minimum(tau, tau_rel)
+
+        if err_control is None:
+            # The leading Euler-to-Heun correction is h**2 F'' / 2.
+            # Compare its infinity norm to the square of the usual 1%
+            # change scale. Species-wise limits above already protect
+            # traces. The floor, output and boundary rules still apply.
+            scale = jnp.max(jnp.abs(fg0))
+            bend = jnp.max(jnp.abs(curvature)) / jnp.where(scale > 0., scale, 1.)
+            if ift:
+                bend = jax.lax.stop_gradient(bend)
+            tau = jnp.minimum(tau, jnp.sqrt(2e-4) / jnp.sqrt(jnp.maximum(bend, 1e-30)))
 
         # ---- FRACTION-TO-BOUNDARY ARM (opt-in: frac_to_boundary = alpha) ----
         # WHY THIS IS A SEPARATE ARM AND NOT A RESTATEMENT OF THE OTHERS.
@@ -537,10 +560,11 @@ def _scan_solve(mkm, n_iter, budget, nobs, second_order, chord, ift, backend,
         live = (consuming if kkt_registration
                 else consuming & ((-gr1_ctrl) > 1e-6 * jnp.max(jnp.abs(gr1_ctrl))))
         tau_depl = jnp.where(live, tau_depl, jax.lax.stop_gradient(tau_depl))
-        # GAS half of the fraction-to-boundary arm. At alpha = 1 (the shipped
-        # behaviour) the step lands exactly ON the face; alpha slightly below 1
-        # keeps the iterate strictly interior, where the problem is analytic.
+        # The rounded depletion quotient can sit above the exact face.
+        # Leave a two-epsilon margin for division and multiplication
+        # before advancing either gas stage. Keep tighter user limits.
         _fb = 1.0 if _a_gas is None else jnp.float64(_a_gas)
+        _fb = jnp.minimum(_fb, 1.0 - 2.0 * jnp.finfo(fg.dtype).eps)
         tau = jnp.minimum(tau, _fb * jnp.min(tau_depl))
         if err_control is None:
             tau = jnp.minimum(tau, cap_in)
@@ -716,6 +740,9 @@ def _scan_solve(mkm, n_iter, budget, nobs, second_order, chord, ift, backend,
             tau_p = jnp.clip(
                 jnp.minimum(tau, cap_in), jnp.minimum(tau_min_nd, tau),
                 jnp.minimum(tau_max_nd, remaining))
+            # The PI cap depends on past errors even if tau was frozen.
+            if freeze_tau:
+                tau_p = jax.lax.stop_gradient(tau_p)
             _o0 = _corrector(tau_p)
             _E0 = _err_ratio(_o0[0], _o0[1], _o0[3], _o0[4])
 
@@ -733,6 +760,9 @@ def _scan_solve(mkm, n_iter, budget, nobs, second_order, chord, ift, backend,
                 bad_checks = check_status(st[-1], pssh_resid_tol, constraint_tol) != RUNNING
                 fac = jnp.where(bad_checks, jnp.minimum(fac, .5), fac)
                 tau_n = jnp.maximum(tau_min_nd, tau_t * fac)
+                # A rejection creates a fresh, error-dependent predictor step.
+                if freeze_tau:
+                    tau_n = jax.lax.stop_gradient(tau_n)
                 o = _corrector(tau_n)
                 return (tau_n, _err_ratio(o[0], o[1], o[3], o[4]),
                         st[2] + 1.0) + o
@@ -952,14 +982,19 @@ def solve(mkm, mparams, y0, t_final,
             strictly decreasing AND above their underflow floor, with
             dtheta/dxi the exact IFT sensitivity already computed for the
             predictor warm start. alpha = 0.999 is the value REF-14 measured
-            against. Default None reproduces the shipped behaviour bit for bit:
-            the gas half then runs at alpha = 1 (the existing zero-crossing
-            test) and the surface half is off unless surface_events is set.
+            against. The default gas cap reserves two machine epsilons
+            below alpha = 1 for the rounded zero-crossing
+            test. Surface events remain optional.
             See the block comment in the step body for the positivity argument
             (KG MECH-121), the measured cost, and why the floor exemption is
             required rather than optional.
         err_control: OPT-IN error control. All paths enforce and can retry the
-            reconstruction/feasibility contract. None omits the time-error test.
+            reconstruction/feasibility contract. With None, the estimated
+            Euler-to-Heun correction limits the proposed step without
+            an error rejection test. Its target is 1e-4 times the largest
+            absolute gas flow.
+            This estimate uses the local PSSH tangent. It does not override
+            tau_min or bound the accumulated error.
             "gas" limits tau by the
             embedded RK2(1) truncation estimate of the INTEGRATED variable
             alone (which is what an embedded Heun pair by itself gives);

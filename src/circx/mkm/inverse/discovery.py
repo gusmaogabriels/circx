@@ -9,6 +9,7 @@ import numpy as np
 from ..._api import ODEProblem, simulate
 from ...measurements import _positive
 from ..chemical_dae import chemical_dae
+from ..routes import RouteMassAction
 
 
 @dataclass(frozen=True)
@@ -149,10 +150,9 @@ class KineticDiscovery:
             # Accelerate a pair at fixed K, or shrink one storage coefficient.
             return factors[:n] * d[:n]
 
-        kwargs = {}
-        if self.admissible is not None:
-            kwargs["admissible"] = lambda t, y, args: self.admissible(t, y, args[0])
-        problem = ODEProblem(rhs, jnp.asarray(self.initial), **kwargs)
+        def probe_domain(t, y, args):
+            return part.problem.admissible(t, y, args[0])
+        problem = ODEProblem(rhs, jnp.asarray(self.initial), admissible=probe_domain)
 
         @jax.jit
         def probe(q, factors):
@@ -319,8 +319,21 @@ class SpatialDiscovery(KineticDiscovery):
                 tuple(j for j in r if j < m),
             )
 
+        coupled = np.kron(np.eye(cells), matrix)
+        if isinstance(self.directional_rates, RouteMassAction):
+            law = self.directional_rates
+            if not np.array_equal(law.matrix, matrix):
+                raise ValueError("mass-action and balance stoichiometry must match")
+            def coefficients(t, q):
+                return tuple(jnp.tile(k, cells) for k in law.coefficients(t, q))
+            sites = {}
+            if len(law.pools):
+                sites = dict(pools=np.kron(np.eye(cells), law.pools),
+                             capacities=np.tile(law.capacities, cells))
+            rates = RouteMassAction(coupled, coefficients, **sites)
+
         return KineticDiscovery(
-            np.kron(np.eye(cells), matrix),
+            coupled,
             rates,
             initial.ravel(),
             self.times,

@@ -191,7 +191,8 @@ def _stage_rhs_values(f, points, mode):
     raise ValueError('stage_rhs must be "serial" or "vmap"')
 
 
-def _stage_linear_solver(tableau, n, kind, layout=None, complex_mode='realified'):
+def _stage_linear_solver(tableau, n, kind, layout=None, complex_mode='realified',
+                         *, defer_independent=False):
     """Factor/solve I - h (A tensor J), preserving the frozen stage equations.
 
     ``tableau`` is a small, constant Runge--Kutta matrix. Its transformation
@@ -216,12 +217,27 @@ def _stage_linear_solver(tableau, n, kind, layout=None, complex_mode='realified'
         def factor(J0, h):
             matrix = identity-h*(A[:, None, :, None]*J0[None, :, None, :])
             matrix = matrix.reshape(stages*n, stages*n)
-            return (jax.scipy.linalg.lu_factor(matrix) if lifted is None
-                    else lifted.factor(matrix))
+            if lifted is not None:
+                return lifted.factor(matrix)
+            if not defer_independent:
+                return jax.scipy.linalg.lu_factor(matrix)
+            # Defer the columns of autonomous rows, keeping elimination
+            # in the remaining columns from introducing spurious sources.
+            independent = ~jnp.any((J0 != 0.) & (eye == 0.), axis=1)
+            perm = jnp.argsort(jnp.tile(independent.astype(jnp.int32), stages), stable=True)
+            return jax.scipy.linalg.lu_factor(matrix[:, perm]), perm
 
         if lifted is not None:
             return factor, lifted.solve_factored
-        return factor, lambda factors, rhs: jax.scipy.linalg.lu_solve(factors, rhs)
+
+        if not defer_independent:
+            return factor, lambda factors, rhs: jax.scipy.linalg.lu_solve(factors, rhs)
+
+        def solve(factors, rhs):
+            lu, perm = factors
+            out = jax.scipy.linalg.lu_solve(lu, rhs)
+            return jnp.zeros_like(out).at[perm].set(out, unique_indices=True)
+        return factor, solve
     if kind != 'stage':
         raise ValueError("linear_solver must be 'dense' or 'stage'")
 
@@ -326,6 +342,53 @@ def qb_bilinear(K2):
 # ---------------------------------------------------------------------------
 # Core integrator factory
 # ---------------------------------------------------------------------------
+def _negative(values):
+    # Every integrator state is binary64. Floating comparisons on some
+    # accelerators treat negative subnormals as zero. Exclude both zeros.
+    bits = lax.bitcast_convert_type(values, jnp.int64)
+    return (bits < 0) & (bits != jnp.iinfo(jnp.int64).min)
+
+
+def _crossing_allowed(rhs, start, state, width, lost_value=None):
+    """Screen new negative components at their joint zero face.
+
+    For a quasi-positive field on the nonnegative orthant, no departure
+    from that orthant can pass. With signed variables, first release
+    components pointing out of their face, then test the rest with the
+    released values present. Each pass either stops or removes an index.
+    This is a local veto, not inference of a physical domain from samples.
+    """
+    pending = ~_negative(start) & _negative(state)
+
+    def probe(carry):
+        mask, _ = carry
+        # Only the diagnostic evaluation uses a boundary point. Never
+        # substitute it for a stage, saved value, or derivative input.
+        velocity = lax.stop_gradient(rhs(jnp.where(mask, 0., state)))
+        # A rounded cancellation can give a spurious outward sign. Require
+        # the trial to resolve the crossing: the departure must fit within
+        # twice the local Euler displacement at the face. This extra veto
+        # can shorten steps on genuinely signed, rapidly varying fields.
+        # Compare in common power-of-two units for tiny operands. Both
+        # products can otherwise flush to zero and admit a large overshoot.
+        # A negative subnormal candidate needs a normal sign witness on
+        # backends which flush subnormal inputs before multiplication.
+        floor = jnp.finfo(state.dtype).tiny
+        lift = jnp.where(jnp.abs(state) < jnp.sqrt(floor), 1. / jnp.sqrt(floor), 1.)
+        departure = jnp.maximum(-state, floor) * lift
+        if lost_value is not None:
+            # The normal sign witness for a flushed stage only identifies
+            # the face. Compare the actual departure in the lifted units.
+            departure = jnp.where(_negative(lost_value), -lost_value, departure)
+        resolved = 0.5 * departure <= (-velocity * lift) * width
+        outward = mask & jnp.isfinite(velocity) & (velocity < 0) & resolved
+        return mask & ~outward, jnp.any(outward)
+
+    remaining, _ = lax.while_loop(
+        lambda p: p[1] & jnp.any(p[0]), probe, (pending, jnp.bool_(True)))
+    return ~jnp.any(remaining)
+
+
 def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
                      newton_iters=4, max_steps=20000, rtol=1e-6, atol=1e-9,
                      safety=0.9, min_factor=0.2, max_factor=8.0, h_min=1e-12,
@@ -368,10 +431,16 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
             budget, so zero is not the same contract as None. Requires fixed
             implicit Radau3 embedded stages and forward trajectory AD.
         admissible: optional pure callable ``admissible(time, state) -> bool``.
-            None retains the original path. With a frozen controller, validate
-            the initial state, each proposed accepted endpoint (AFTER any
+            By default, require finite states and screen new negative
+            components against the vector field at their zero boundary.
+            This preserves the nonnegative orthant for a quasi-positive
+            field with correctly evaluated face signs. Signed equations can
+            still cross outwards. For other physical constraints, provide an
+            explicit predicate with a frozen controller. Both paths validate
+            the initial state, collocation stages, both doubling substeps,
+            each proposed accepted endpoint (AFTER any
             Richardson extrapolation), and every pending requested dense sample.
-            A failed endpoint/sample rejects the whole trial and retries with
+            A failed check rejects the whole trial and retries with
             max(h_min, .25*h_use), within the original iteration/capacity bounds.
             No state is clipped or projected and no invalid sample enters the
             output or adjoint tape. Invalid initial input returns no valid samples,
@@ -382,7 +451,7 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
             State/time arguments to the predicate are stopped. Callback parameter
             dependencies affect acceptance but have no smooth objective derivative
             through the Boolean decision. Stage Newton trials retain the original
-            RHS domain. Checks certify only accepted endpoints and requested
+            RHS domain. Checks cover converged stages, endpoints and requested
             samples, not every point between samples, conditioning or accuracy.
             Predicate costs are not Newton or RHS work counts. Sample values and
             their dense polynomial are computed once and committed only on success.
@@ -398,7 +467,10 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
             accuracy. Neither mode forces steps to the output grid.
             The grid must be concrete when this factory is called. Unreached
             values are NaN with a false sample_mask; n_saved counts samples.
-            This does not add a separate dense-output error estimator.
+            For autonomous Radau3 doubling, the next-step proposal can
+            limit rapid losses and, with interior output times, slower
+            depletion next to a stationary fast row. This is a heuristic.
+            Check reading and sensitivity convergence by refinement.
             Ordinary order conditions assume smooth solutions and converged
             stages; they do not guarantee stiff accuracy or physicality.
         step_times: optional concrete, finite, strictly increasing 1D times
@@ -784,16 +856,77 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
         if controller_ad != 'frozen':
             raise ValueError('admissible requires controller_ad="frozen"')
 
-    def state_admissible(time, state):
+    def state_admissible(time, state, start=None, width=None, lost_value=None):
         # This callback is a stopped numerical decision, not a physical reset.
         time, state = lax.stop_gradient(time), lax.stop_gradient(state)
         def check(_):
+            if admissible is None:
+                if start is None:
+                    return jnp.bool_(True)
+                field = (lambda x: f(time, x)) if time_dependent else f
+                return _crossing_allowed(
+                    field, lax.stop_gradient(start), state, lax.stop_gradient(width), lost_value)
             result = jnp.asarray(admissible(time, state))
             if result.shape != () or result.dtype != jnp.bool_:
                 raise ValueError('admissible must return one scalar Boolean')
-            return result
+            # Some backends compare subnormals as signed zero. Require
+            # the same predicate to allow a normal negative witness too.
+            negative_tiny = _negative(state) & (jnp.abs(state) < jnp.finfo(state.dtype).tiny)
+            return result & lax.cond(
+                jnp.any(negative_tiny),
+                lambda _: jnp.asarray(admissible(
+                    time, jnp.where(negative_tiny, -jnp.finfo(state.dtype).tiny, state))),
+                lambda _: jnp.bool_(True), operand=None)
         finite = jnp.isfinite(time) & jnp.all(jnp.isfinite(state))
         return lax.cond(finite, check, lambda _: jnp.bool_(False), operand=None)
+
+    def stages_admissible(start, width, end, stages, base, rates, endpoint):
+        # Test actual solver states, including the exact boundary clock at
+        # stiffly accurate Radau nodes. Newton iterates remain trial values.
+        clocks = start + width * jnp.sum(A, axis=1)
+        if method.startswith("radau"):
+            clocks = clocks.at[-1].set(end)
+        valid = jnp.all(lax.map(lambda pair: state_admissible(*pair, base, width), (clocks, stages)))
+        # A stage slope must be supported by the physical rates. Near
+        # an invariant zero a coupled linear solve can introduce spurious
+        # production despite a tiny absolute Newton residual. Re-evaluate
+        # only when a component tries to leave zero in the positive direction.
+        empty = base == 0.
+        positive = jnp.any(rates > 0., axis=0)
+        negative = jnp.any(rates < 0., axis=0)
+        # All supported tableaux have strictly positive output weights.
+        # A one-signed nonzero update from zero cannot return to zero.
+        # Fail closed when an underflow loses the entire update.
+        valid &= ~jnp.any(empty & (endpoint == 0.) & (positive ^ negative))
+        produces = empty & positive
+
+        def supported(_):
+            actual = jax.vmap(f)(clocks, stages) if time_dependent else jax.vmap(f)(stages)
+            return jnp.all(~produces | jnp.any(actual > 0., axis=0))
+
+        valid &= lax.cond(jnp.any(produces), supported, lambda _: jnp.bool_(True), None)
+        # Some devices flush small negative results to zero. Check the
+        # orientation of a vanishing component in power-of-two units before
+        # accepting. Never replace a state or change any physical derivative.
+        tiny = jnp.finfo(stages.dtype).tiny
+        suspect = (stages == 0) & (jnp.abs(base) <= jnp.sqrt(tiny))
+
+        def sign_resolved(_):
+            factor = jnp.where(jnp.any(suspect, axis=0), 1. / jnp.sqrt(tiny), 1.)
+            lifted = base * factor + width * (A @ (rates * factor))
+            lost = suspect & _negative(lifted)
+            # A normal negative witness lets an explicit predicate ignore
+            # signed components. This witness is never a returned state.
+            witness = jnp.where(lost, -tiny, stages)
+            return jnp.all(jnp.isfinite(lifted) | ~suspect) & lax.cond(
+                jnp.any(lost),
+                lambda _: jnp.all(lax.map(
+                    lambda p: state_admissible(p[0], p[1], base, width, p[2]),
+                    (clocks, witness, jnp.where(lost, lifted, 0.)))),
+                lambda _: jnp.bool_(True), operand=None)
+
+        return valid & lax.cond(jnp.any(suspect), sign_resolved,
+                                lambda _: jnp.bool_(True), operand=None)
 
     if not isinstance(newton_diagnostics, (bool, np.bool_)):
         raise TypeError('newton_diagnostics must be a static boolean')
@@ -989,8 +1122,10 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
         tape_stages = s_stages * (3 if mode == 'doubling' else 1)
         tape_bytes = validate_tape(max_steps, n, tape_stages, adjoint_tape_bytes,
                                    storage=adjoint_stage_storage)
-    _factor_M, _solve_M = _stage_linear_solver(_A_bt, n, linear_solver,
-                                             newton_linear_layout, newton_complex_mode)
+    predict_loss = mode == "doubling" and method == "radau3" and not time_dependent
+    _factor_M, _solve_M = _stage_linear_solver(
+        _A_bt, n, linear_solver, newton_linear_layout, newton_complex_mode,
+        defer_independent=predict_loss)
 
     if not doubling_extrapolate:
         half_nodes = np.sum(_A_bt, axis=1)
@@ -1746,21 +1881,22 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
                                         lambda _: J0, operand=None)
                     width = jnp.where(index == 0, h_use, half)
                     if newton_diagnostics:
-                        endpoint, _, slopes, counts = _stage_newton(
+                        endpoint, points, slopes, counts = _stage_newton(
                             start, width, _factor_M(jacobian, width))
-                        return endpoint, (endpoint, slopes, counts)
-                    endpoint, _, slopes = _stage_newton(
+                        return endpoint, (endpoint, points, slopes, counts)
+                    endpoint, points, slopes = _stage_newton(
                         start, width, _factor_M(jacobian, width))
-                    return endpoint, (endpoint, slopes)
+                    return endpoint, (endpoint, points, slopes)
 
                 if newton_diagnostics:
-                    _, (endpoints, slopes, root_counts) = lax.scan(
+                    _, (endpoints, points, slopes, root_counts) = lax.scan(
                         substep, u, jnp.arange(3), unroll=1)
                     trial_stage = _merge_counts(_merge_counts(root_counts[0], root_counts[1]), root_counts[2])
                 else:
-                    _, (endpoints, slopes) = lax.scan(
+                    _, (endpoints, points, slopes) = lax.scan(
                         substep, u, jnp.arange(3), unroll=1)
                 u_full, u_h1, u_half = endpoints
+                Y_full, Y_h1, Y_h2 = points
                 K_full, K_h1, K_h2 = slopes
             else:
                 lu_full = _factor_M(J0, h_use)
@@ -1769,18 +1905,19 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
                               if newton_policies else None)
                 policy_middle = t+half if newton_policies else None
                 if newton_diagnostics:
-                    u_full, _, K_full, counts_full = _stage_newton(u, h_use, lu_full, stage_time=t, stage_endpoint_time=policy_end)
-                    u_h1, _, K_h1, counts_h1 = _stage_newton(u, half, lu_half, stage_time=t, stage_endpoint_time=policy_middle)
-                    u_half, _, K_h2, counts_h2 = _stage_newton(
+                    u_full, Y_full, K_full, counts_full = _stage_newton(u, h_use, lu_full, stage_time=t, stage_endpoint_time=policy_end)
+                    u_h1, Y_h1, K_h1, counts_h1 = _stage_newton(u, half, lu_half, stage_time=t, stage_endpoint_time=policy_middle)
+                    u_half, Y_h2, K_h2, counts_h2 = _stage_newton(
                         u_h1, half, _factor_M(J(u_h1), half),
                         stage_time=policy_middle, stage_endpoint_time=policy_end)
                     trial_stage = _merge_counts(_merge_counts(counts_full, counts_h1), counts_h2)
                 else:
-                    u_full, _, K_full = _stage_newton(u, h_use, lu_full, stage_time=t, stage_endpoint_time=policy_end)
-                    u_h1, _, K_h1 = _stage_newton(u, half, lu_half, stage_time=t, stage_endpoint_time=policy_middle)  # first half
-                    u_half, _, K_h2 = _stage_newton(
+                    u_full, Y_full, K_full = _stage_newton(u, h_use, lu_full, stage_time=t, stage_endpoint_time=policy_end)
+                    u_h1, Y_h1, K_h1 = _stage_newton(u, half, lu_half, stage_time=t, stage_endpoint_time=policy_middle)  # first half
+                    u_half, Y_h2, K_h2 = _stage_newton(
                         u_h1, half, _factor_M(J(u_h1), half),
                         stage_time=policy_middle, stage_endpoint_time=policy_end)  # own J
+            coarse_endpoint = u_full
             err_vec = u_full - u_half
             scale = atol + rtol * jnp.maximum(jnp.abs(u), jnp.abs(u_half))
             err_squared = jnp.mean((err_vec / scale) ** 2)
@@ -1817,53 +1954,98 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
             accept = accept & (~invalid_trial)
             h_next = jnp.where(invalid_trial, jnp.maximum(h_min, .25*h_use), h_next)
             err_prev_new = jnp.where(accept, err_prev_new, err_prev)
-        if admissible is not None:
-            # Validate before changing carry, emitted samples or accepted tape.
-            checked_time = jnp.where(h_use == step_end-t, step_end, t+h_use)
-            if sampled:
-                if mode == "doubling":
-                    output_stages = jnp.concatenate((K_full, K_h1, K_h2), axis=0)
-                else:
-                    output_stages = Kst
-                polynomial = h_use * (dense_coefficients @ output_stages)
-
-                def check_trial(_):
-                    endpoint_ok = state_admissible(checked_time, u_full)
-                    def more_pending(state):
-                        index, _, good = state
-                        query = output_times[jnp.minimum(index, n_output-1)]
-                        return good & (index < n_output) & (query <= checked_time)
-                    def check_sample(state):
-                        index, values, good = state
-                        query = output_times[index]
-                        theta = (query-t)/h_use
-                        value = polynomial[-1]
-                        for k in range(polynomial.shape[0]-2, -1, -1):
-                            value = polynomial[k] + theta*value
-                        value = u + theta*value
-                        if not doubling_extrapolate:
-                            value = twohalf_dense_value(theta, u, u_h1, u_half, h_use, K_h1, K_h2)
-                        value = jnp.where(query == checked_time, u_full, value)
-                        # The endpoint was already checked; reuse that decision.
-                        sample_ok = lax.cond(query == checked_time,
-                            lambda _: endpoint_ok,
-                            lambda _: state_admissible(query, value), operand=None)
-                        return index+1, values.at[index].set(value), good & sample_ok
-                    index, values, good = lax.while_loop(more_pending, check_sample,
-                        (n_saved, ys_buf, endpoint_ok))
-                    return good, index, values
-
-                physical_ok, checked_saved, checked_values = lax.cond(
-                    accept & ~finished, check_trial,
-                    lambda _: (jnp.bool_(True), n_saved, ys_buf), operand=None)
+        # Validate before changing carry, emitted samples or accepted tape.
+        checked_time = jnp.where(h_use == step_end-t, step_end, t+h_use)
+        if sampled:
+            if mode == "doubling":
+                output_stages = jnp.concatenate((K_full, K_h1, K_h2), axis=0)
             else:
-                physical_ok = lax.cond(accept & ~finished,
-                    lambda _: state_admissible(checked_time, u_full),
-                    lambda _: jnp.bool_(True), operand=None)
-            guard_rejected = accept & ~finished & ~physical_ok
-            accept = accept & physical_ok
-            h_next = jnp.where(guard_rejected, jnp.maximum(h_min, .25*h_use), h_next)
-            err_prev_new = jnp.where(accept, err_prev_new, err_prev)
+                output_stages = Kst
+            polynomial = h_use * (dense_coefficients @ output_stages)
+
+            def check_trial(_):
+                endpoint_ok = state_admissible(checked_time, u_full, u, h_use)
+                def more_pending(state):
+                    index, _, good = state
+                    query = output_times[jnp.minimum(index, n_output-1)]
+                    return good & (index < n_output) & (query <= checked_time)
+                def check_sample(state):
+                    index, values, good = state
+                    query = output_times[index]
+                    theta = (query-t)/h_use
+                    value = polynomial[-1]
+                    for k in range(polynomial.shape[0]-2, -1, -1):
+                        value = polynomial[k] + theta*value
+                    value = u + theta*value
+                    if not doubling_extrapolate:
+                        value = twohalf_dense_value(theta, u, u_h1, u_half, h_use, K_h1, K_h2)
+                    value = jnp.where(query == checked_time, u_full, value)
+                    # The endpoint was already checked; reuse that decision.
+                    sample_ok = lax.cond(query == checked_time,
+                        lambda _: endpoint_ok,
+                        lambda _: state_admissible(query, value, u, h_use), operand=None)
+                    return index+1, values.at[index].set(value), good & sample_ok
+                index, values, good = lax.while_loop(more_pending, check_sample,
+                    (n_saved, ys_buf, endpoint_ok))
+                return good, index, values
+
+            physical_ok, checked_saved, checked_values = lax.cond(
+                accept & ~finished, check_trial,
+                lambda _: (jnp.bool_(True), n_saved, ys_buf), operand=None)
+        else:
+            physical_ok = lax.cond(accept & ~finished,
+                lambda _: state_admissible(checked_time, u_full, u, h_use),
+                lambda _: jnp.bool_(True), operand=None)
+        def check_stages(_):
+            if mode == "doubling":
+                middle = t + half
+                return (stages_admissible(t, h_use, checked_time, Y_full, u, K_full, coarse_endpoint)
+                        & stages_admissible(t, half, middle, Y_h1, u, K_h1, u_h1)
+                        & stages_admissible(middle, half, checked_time, Y_h2, u_h1, K_h2, u_half)
+                        & state_admissible(checked_time, coarse_endpoint, u, h_use)
+                        & state_admissible(middle, u_h1, u, half)
+                        & state_admissible(checked_time, u_half, u_h1, half))
+            return stages_admissible(t, h_use, checked_time, Yst, u, Kst, u_full)
+
+        physical_ok &= lax.cond(accept & ~finished & physical_ok, check_stages,
+                                lambda _: jnp.bool_(True), operand=None)
+        guard_rejected = accept & ~finished & ~physical_ok
+        accept = accept & physical_ok
+        h_next = jnp.where(guard_rejected, jnp.maximum(h_min, .25*h_use), h_next)
+        err_prev_new = jnp.where(accept, err_prev_new, err_prev)
+
+        # Use the existing diagonal loss scales only when there is a
+        # corresponding net drain. Equilibrated rows can have stiff
+        # diagonals without moving on the fast time scale.
+        if predict_loss:
+            loss = -jnp.diag(J0)
+            velocity = f(u)
+            draining = ((u > 0.) & (velocity < 0.) & (loss > 0.)
+                        & (-velocity >= (0.5 * loss) * u))
+            rate = jnp.max(jnp.where(draining, loss, 0.))
+            # Scalar Radau IIA has a negative internal stage by h*k=6.
+            # Four decay times give headroom below the first sign change.
+            active = (h_next * rate > 4.) & (rate > 0.) & accept
+            cap = 4. / jnp.where(active, rate, 1.)
+            h_next = jnp.where(active, jnp.maximum(h_min, cap), h_next)
+            if sampled and n_output > 2:
+                # When a fast mode is stationary, the endpoint test can
+                # allow large steps across slower observations. Limit the
+                # relative motion of resolved drains using the nominal
+                # extension order. Leave absolute-tolerance tails alone.
+                relative_scale = rtol * jnp.abs(u)
+                quiet = jnp.abs(velocity) * h_next <= atol + relative_scale
+                stationary = jnp.max(jnp.where(quiet, loss, 0.))
+                negative_decay = ((u < 0.) & (velocity > 0.) & (loss > 0.)
+                                  & (velocity >= (0.5 * loss) * (-u)))
+                resolved = (draining | negative_decay) & (relative_scale > atol)
+                slow = jnp.max(jnp.where(resolved, loss, 0.))
+                relative = jnp.min(jnp.asarray(rtol))
+                radius = jnp.where(relative > 0., relative, 1.) ** (1. / p_order)
+                protect = (accept & (stationary > 4. * slow)
+                           & (slow > 0.) & (h_next * slow > radius))
+                reading_cap = radius / jnp.where(protect, slow, 1.)
+                h_next = jnp.where(protect, jnp.maximum(h_min, reading_cap), h_next)
 
         if controller_ad == "frozen":
             h_next = lax.stop_gradient(h_next)
@@ -1874,43 +2056,9 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
 
         should_save = accept & (~finished)
         if sampled:
-            if admissible is not None:
-                n_saved, ys_buf = lax.cond(should_save,
-                    lambda _: (checked_saved, checked_values),
-                    lambda _: (n_saved, ys_buf), operand=None)
-            else:
-                # Form the state-polynomial coefficients once per trial, rather
-                # than combining stage slopes for every requested time.
-                # These are linear combinations of already-computed stages; no
-                # additional RHS evaluations or changes to step selection occur.
-                if mode == "doubling":
-                    output_stages = jnp.concatenate((K_full, K_h1, K_h2), axis=0)
-                else:
-                    output_stages = Kst
-                polynomial = h_use * (dense_coefficients @ output_stages)
-
-                def more_samples(state):
-                    index, _ = state
-                    query = output_times[jnp.minimum(index, n_output-1)]
-                    return should_save & (index < n_output) & (query <= t_new)
-
-                def save_sample(state):
-                    index, values = state
-                    query = output_times[index]
-                    theta = (query-t)/h_use
-                    value = polynomial[-1]
-                    # Dense polynomial degree is not necessarily the endpoint order:
-                    # embedded Radau has three rows; doubling has p+1 rows.
-                    for k in range(polynomial.shape[0]-2, -1, -1):
-                        value = polynomial[k] + theta*value
-                    value = u + theta*value
-                    if not doubling_extrapolate:
-                        value = twohalf_dense_value(theta, u, u_h1, u_half, h_use, K_h1, K_h2)
-                    value = jnp.where(query == t_new, u_new, value)
-                    return index+1, values.at[index].set(value)
-
-                n_saved, ys_buf = lax.while_loop(more_samples, save_sample,
-                                                 (n_saved, ys_buf))
+            n_saved, ys_buf = lax.cond(should_save,
+                lambda _: (checked_saved, checked_values),
+                lambda _: (n_saved, ys_buf), operand=None)
         else:
             # The scratch slot is overwritten by the next accepted step and
             # excluded from the valid prefix if the trial is rejected.
@@ -1985,11 +2133,10 @@ def build_integrator(f, J, n, *, method="gauss4", mode="doubling",
             grid_valid = jnp.bool_(True)
             ts_buf = jnp.zeros(nbuf, dtype=jnp.float64).at[0].set(t0)
             ys_buf = jnp.zeros((nbuf, n), dtype=jnp.float64).at[0].set(u0)
-        if admissible is not None:
-            initial_ok = state_admissible(jnp.asarray(t0, jnp.float64), u0)
-            grid_valid = grid_valid & initial_ok
-            u0 = jnp.where(initial_ok, u0, jnp.full_like(u0, jnp.nan))
-            ys_buf = ys_buf.at[0].set(jnp.where(grid_valid, u0, jnp.nan))
+        initial_ok = state_admissible(jnp.asarray(t0, jnp.float64), u0)
+        grid_valid = grid_valid & initial_ok
+        u0 = jnp.where(initial_ok, u0, jnp.full_like(u0, jnp.nan))
+        ys_buf = ys_buf.at[0].set(jnp.where(grid_valid, u0, jnp.nan))
         carry0 = (jnp.asarray(t0, jnp.float64), u0,
                   jnp.asarray(h0, jnp.float64),
                   grid_valid.astype(jnp.int64), jnp.int64(0), jnp.int64(0),

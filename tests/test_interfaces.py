@@ -40,6 +40,9 @@ def test_installed_console_and_module_agree():
     report = json.loads(console.stdout)
     assert report == json.loads(invoke('capabilities').stdout)
     assert set(report['commands']) == commands
+    assert report['version'] == metadata.version('circx')
+    major = int(report['version'].split('.')[0])
+    assert report['release_status'] == ('pre-1.0' if major == 0 else '1.0 or later')
     assert 'mcp' not in report
     distribution = metadata.metadata('circx')
     assert 'Repository, https://github.com/gusmaogabriels/circx' in distribution.get_all('Project-URL', [])

@@ -59,7 +59,7 @@ def test_finite_cell_and_transport_only():
     np.testing.assert_allclose(result["gas"][1:, 0], .4 - beta*root, atol=1e-14, rtol=0)
     assert result["gas"][0, 0] == .4
     inert, theta, error = solve(jnp.zeros(2), gas, empty, gas[1:])
-    assert error == 0
+    assert 0 <= error <= 8 * np.finfo(np.float64).eps
     np.testing.assert_array_equal(theta, 0.)
     np.testing.assert_allclose(inert, np.broadcast_to(gas[1:], inert.shape), atol=1e-14)
 

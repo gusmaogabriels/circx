@@ -95,3 +95,47 @@ They cannot certify every collective transport mode. This implementation
 uses dense coupled matrices and fixed-grid backward Euler. It targets small
 systems with a shared partition. The solver and fixed-partition predictions
 support JAX differentiation on regular branches. Selection is discrete.
+
+## Require evidence from a reactor experiment
+
+Pass `axial_check=check` to `fit_partitions` to add a decision after a
+successful joint refit. The function receives `(data, grids, reference, trial)`.
+The arrays are copies. `reference` contains the original finite fits and
+`trial.fits` contains the joint fits, both in grid order. Compare the same
+physical outlet, inlet, detector times and exposure windows in every model.
+Keep the calibration, target definition and budgets fixed during selection.
+
+Return a `circx.AxialEvidence` with one pair per check. Each pair contains
+the worst nonnegative error and its inclusive upper bound, in the same units.
+This is equivalent to testing an error divided by a positive budget against
+one. A zero bound requires exact zero. Encode a strict predicate with
+`(0, 0)` for success or `(1, 0)` for failure. Use `None` when a test or a
+justified threshold is missing. For example, with no noise calibration,
+`precision=None` leaves the decision unresolved. A failed check takes
+precedence and all missing fields remain visible.
+
+| Fields | Evidence to supply |
+| --- | --- |
+| `residual`, `domain`, `attraction` | Check the original constrained equations, every accepted stage, initial consistency and decay of the eliminated directions. A small residual can occur on a repelling branch. |
+| `inventory`, `storage` | Close the balance with the inlet and outlet fluxes. Bound the storage discarded by PSSH separately. Preserve slow inventory under QE. |
+| `spatial`, `temporal` | Change one axis at a time. Include fixed-parameter replays and compare refitted targets under refinement. |
+| `derivative`, `stationarity` | Test every protected direction independently, including feasible one-sided perturbations at zero. Use stationarity appropriate to the optimizer and bounds. |
+| `common`, `refit` | Compare at common physical parameters and after fitting each model separately to the training observations. |
+| `rank`, `precision` | Check estimability and uncertainty of the chosen physical targets including nuisance parameters. Account for calibration, numerical uncertainty and selection. |
+| `prediction` | Compare the prespecified validation signal. Keep any final blind data out of the selection loop. |
+
+The callback runs only when the built-in comparison succeeds. A failed or
+unresolved check retains the previous parent. Invalid evidence or a verifier
+exception aborts the search. Examine `result.trials[i].axial`, its
+`violations` and `missing` fields and the trial's `failures`. A value of
+`None` for `trial.axial` means the callback did not run. Keeping the finite
+model as a fallback conveys no experimental approval. The caller supplies
+the evidence and remains responsible for its provenance and scope.
+
+### Audit early rejections
+
+Use `early_checks=()` to refit all viable proposals, including those
+that already exceeded a common-parameter limit. By default all five
+checks can rule out a refit. Supply a subset of `noise`, `readings`,
+`validation`, `extent` and `sensitivity` to control which checks can
+stop a trial early. The final decision still applies every limit.

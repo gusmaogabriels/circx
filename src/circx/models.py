@@ -1,7 +1,7 @@
 """Small registered examples sharing the general ODE interface."""
 import jax
 import jax.numpy as jnp
-from ._api import BackwardEuler, ODEProblem
+from ._api import BackwardEuler, ODEProblem, _finite_nonnegative
 from .specs import parse_spec
 
 
@@ -28,11 +28,11 @@ def cstr_rhs(t, state, p):
 
 def gas_domain(t, state, p):
     del t
-    return jnp.all(jnp.isfinite(state)) & jnp.all(state >= 0) & jnp.all(p["k"] >= 0)
+    return _finite_nonnegative(state) & _finite_nonnegative(p["k"])
 
 
 def cstr_domain(t, state, p):
-    return gas_domain(t, state, p) & (p["dilution"] >= 0) & jnp.all(p["inlet"] >= 0)
+    return gas_domain(t, state, p) & _finite_nonnegative(p["dilution"]) & _finite_nonnegative(p["inlet"])
 
 
 def prepare_spec(value):

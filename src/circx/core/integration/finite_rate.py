@@ -6,12 +6,14 @@ the implicit endpoint with the differential coordinates. Time refinement and
 independent derivative checks are required to establish accuracy for an application.
 """
 
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 import jax
 import jax.numpy as jnp
 
-from circx.core.solvers.feasible_root import feasible_root
+from circx.core.solvers.feasible_root import _solve_with_diagnostics, _validate_iterations, feasible_root
+from circx.core.solvers.implicit_root import implicit_root
+from circx.core.solvers.equilibrate import linear, scaling_policy
 
 
 class FiniteRateResult(NamedTuple):
@@ -74,9 +76,95 @@ def _finite_tree(tree):
     return finite
 
 
+class _Elimination(NamedTuple):
+    """Static partition plan. The full DAE remains the acceptance and tangent operator."""
+
+    size: int
+    lift: Callable
+    start: Callable
+
+
+def _condensed_jacobian(defect, u):
+    """Keep two independent tangent columns out of tiny batched products."""
+    if u.size != 2:
+        return jax.jacfwd(defect)(u)
+    _, apply = jax.linearize(defect, u)
+    e0, e1 = jnp.eye(2, dtype=u.dtype)
+    return jnp.stack((apply(e0), apply(e1)), axis=1)
+
+
+def _condensed_correction(matrix, rhs):
+    """Pivot a two-variable Newton proposal. The full DAE owns acceptance and AD."""
+    if matrix.shape != (2, 2):
+        return jnp.linalg.solve(matrix, rhs)
+    swap = jnp.abs(matrix[1, 0]) > jnp.abs(matrix[0, 0])
+    (a, b), (c, d) = jnp.where(swap, matrix[::-1], matrix)
+    u, v = jnp.where(swap, rhs[::-1], rhs)
+    info = jnp.finfo(matrix.dtype)
+    # Avoid division by an unusable pivot even in an inactive vmap lane.
+    first_ok = (jnp.abs(a) >= info.tiny) & jnp.isfinite(a)
+    a0 = jnp.where(first_ok, a, 1.)
+    multiplier = c / a0
+    pivot = d - multiplier * b
+    floor = jnp.maximum(info.tiny, 32 * info.eps * jnp.max(jnp.abs(matrix)))
+    safe = first_ok & (jnp.abs(a) >= floor) & (jnp.abs(pivot) >= floor)
+    y = (v - multiplier * u) / jnp.where(safe, pivot, 1.)
+    x = (u - b * y) / a0
+    step = jnp.stack((x, y))
+    use = safe & jnp.all(jnp.isfinite(step)) & jnp.isfinite(pivot)
+    return jax.lax.cond(use, lambda: step, lambda: jnp.linalg.solve(matrix, rhs))
+
+
+def _condensed_root(residual, previous, scales, feasible, iterations, nx, elimination, t0, t, p):
+    """Solve the smaller candidate system, then gate and differentiate the original one."""
+    _validate_iterations(previous, iterations)
+    nr, lift, start = elimination
+
+    def solve(seed):
+        def evaluate(u):
+            x = u[:nx]
+            def constraint(z):
+                return residual(jnp.concatenate((x, z)))[nx:]
+            z, closure = lift(t, x, p, u[nx:], constraint)
+            state = jnp.concatenate((x, z))
+            return jnp.concatenate((residual(state)[:nx], closure)), state
+
+        # Avoid a dense coverage reconstruction for every damped trial. On
+        # the first invalid or non-improving iterate resume the coupled method
+        # from its original seed, with the original damping and bounds.
+        bounds = jnp.concatenate((scales[:nx], jnp.full(nr, jnp.min(scales[nx:]))))
+        def trial(u, steps, last):
+            defect, state = evaluate(u)
+            score = jnp.max(jnp.abs(defect / bounds))
+            viable = jnp.all(jnp.isfinite(state)) & feasible(state) & (score < last)
+            return u, steps, state, defect, score, viable
+
+        def improve(carry):
+            u, steps, _, defect, score, _ = carry
+            jac = _condensed_jacobian(lambda v: evaluate(v)[0], u)
+            return trial(u - _condensed_correction(jac, defect), steps+1, score)
+
+        u0 = jnp.concatenate((seed[:nx], start(t0, seed, p)))
+        initial = trial(u0, jnp.array(0, jnp.int32), jnp.inf)
+        _, count, state, _, score, viable = jax.lax.while_loop(
+            lambda c: c[5] & (c[4] > 1) & (c[1] < iterations), improve, initial)
+        steps = count.astype(seed.dtype)
+        good = viable & (score <= 1) & jnp.all(jnp.abs(residual(state)) <= scales)
+
+        def fallback():
+            value, extra = _solve_with_diagnostics(residual, seed, scales, feasible, iterations, True)
+            return value, steps + extra["newton_steps"]
+
+        return jax.lax.cond(good, lambda: (state, steps), fallback)
+
+    value, steps = implicit_root(residual, previous, solve, lambda x, r: scales, has_aux=True)
+    return value, {"newton_steps": steps}
+
+
 def finite_rate_integrate(rhs, admissible, ts, y0, parameters, *,
                           newton_iters=12, root_atol=1e-10, root_rtol=1e-8,
-                          constraint=None, algebraic_initial=None, constraint_atol=1e-10):
+                          constraint=None, algebraic_initial=None, constraint_atol=1e-10,
+                          elimination=None, scaling=None):
     """Integrate all dynamic balances on a strictly increasing supplied grid.
 
     ``rhs(t, state, parameters)`` returns a flat vector with the state's shape
@@ -92,7 +180,9 @@ def finite_rate_integrate(rhs, admissible, ts, y0, parameters, *,
     A finite, strictly positive constraint_atol bounds each algebraic row in
     its own units, including at initialization. Supply consistent initial
     data and a regular branch. The algebraic block and discrete step Jacobian
-    are checked for numerical singularity on that branch.
+    are checked for numerical singularity on that branch. A static elimination
+    plan allows one reduced attempt before the coupled solve. Each receives
+    the stated Newton budget and the reported correction count sums both.
 
     For an ODE, a step solves ``y_next - y_prev - h*rhs(t_next,y_next,parameters) = 0``
     with the canonical feasible damped Newton root. Its fixed residual bounds
@@ -154,6 +244,10 @@ def finite_rate_integrate(rhs, admissible, ts, y0, parameters, *,
         atol = jnp.concatenate((atol, g_atol))
         rtol = jnp.concatenate((rtol, jnp.zeros_like(g_atol)))
 
+    policy = scaling_policy(scaling, y0, elimination)
+    if policy is not None:
+        _validate_iterations(y0, newton_iters)
+
     def evaluate(callback, t, state):
         if constraint is None:
             return callback(t, state, parameters)
@@ -197,9 +291,24 @@ def finite_rate_integrate(rhs, admissible, ts, y0, parameters, *,
                 return jnp.concatenate((balance, algebraic(t1, state)))
 
             feasible = lambda state: _predicate(evaluate(admissible, t1, state))
-            value, info = feasible_root(
-                residual, previous, scales, feasible, iterations=newton_iters,
-                has_aux=True, early_stop=True)
+            if elimination is not None and newton_iters:
+                value, info = _condensed_root(
+                    residual, previous, scales, feasible, newton_iters, nx, elimination, t0, t1, parameters)
+            elif policy is not None:
+                def solve_linear(matrix, rhs):
+                    return linear(matrix, rhs, scales, policy)
+
+                def solve(seed):
+                    return _solve_with_diagnostics(
+                        residual, seed, scales, feasible, newton_iters, True, solve_linear)
+
+                value, info = implicit_root(
+                    residual, previous, solve, lambda x, r: scales, has_aux=True,
+                    exact_jacobian=jax.jacfwd(residual), linear_solve=solve_linear)
+            else:
+                value, info = feasible_root(
+                    residual, previous, scales, feasible, iterations=newton_iters,
+                    has_aux=True, early_stop=True)
             accepted = jnp.all(jnp.isfinite(value)) & feasible(value)
             if constraint is not None:
                 jacobian = jax.jacfwd(residual)(value)

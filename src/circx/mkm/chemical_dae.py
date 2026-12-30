@@ -6,7 +6,35 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from .._api import DAEProblem, ODEProblem
+from .._api import DAEProblem, ODEProblem, _finite_nonnegative
+from .routes import RouteMassAction
+
+
+def _ordered_product(basis, value):
+    """Apply one basis to the last axis, using the same order for histories and rows."""
+    value = jnp.asarray(value)
+    if value.shape[-1] != basis.shape[1]:
+        raise ValueError("Expected a complete state on the final axis")
+
+    def add(i, total):
+        term = jax.lax.optimization_barrier(basis[:, i] * value[..., i, None])
+        return total + term
+
+    zeros = jnp.zeros((*value.shape[:-1], basis.shape[0]), jnp.result_type(basis, value))
+    return jax.lax.fori_loop(0, basis.shape[1], add, zeros)
+
+
+def _lift(basis, state, anchor):
+    if anchor is None:
+        return jnp.asarray(state) @ basis.T
+    y0, state0 = anchor
+    state = jnp.asarray(state)
+    delta = state - state0
+    # Use the nearer origin in each physical row. Subtracting an old,
+    # much larger anchor can otherwise erase a resolved depletion tail.
+    distance = _ordered_product(jnp.abs(basis), jnp.abs(delta) - jnp.abs(state))
+    return jnp.where(distance <= 0, y0 + _ordered_product(basis, delta),
+                     _ordered_product(basis, state))
 
 
 @dataclass(frozen=True)
@@ -15,10 +43,20 @@ class ChemicalPartition:
 
     problem: DAEProblem | ODEProblem
     species_basis: object
+    _anchor: tuple | None = None
+
+    def _coordinates(self, y):
+        if self._anchor is None:
+            return self.species_basis.T @ y
+        y0, state0 = self._anchor
+        return _lift(self.species_basis.T, y, (state0, y0))
+
+    def _species_change(self, delta):
+        return jnp.asarray(delta) @ self.species_basis.T
 
     def species_states(self, states):
         """Recover species in their input order from one solver state or a history."""
-        return jnp.asarray(states) @ self.species_basis.T
+        return _lift(self.species_basis, states, self._anchor)
 
     def species_velocity(self, t, state, parameters):
         """Species velocity on a consistent, regular branch at fixed parameters.
@@ -28,7 +66,7 @@ class ChemicalPartition:
         (differential then algebraic coordinates). Inputs must already satisfy
         the same initialization and regularity conditions as simulate().
         """
-        return self.species_states(_state_velocity(self.problem, t, state, parameters))
+        return self._species_change(_state_velocity(self.problem, t, state, parameters))
 
 
 def _state_velocity(problem, t, state, parameters):
@@ -92,6 +130,17 @@ def _partition_operators(matrix, pssh, equilibrium):
     return right.T, slow_rhs, balances
 
 
+def _species_domain(rates, user_domain):
+    """Check original species, never the signed linear coordinates of a partition."""
+    if isinstance(rates, RouteMassAction):
+        if user_domain is None:
+            return rates.feasible
+        return lambda t, y, p: rates.feasible(t, y, p) & user_domain(t, y, p)
+    if user_domain is not None:
+        return user_domain
+    return lambda t, y, p: _finite_nonnegative(y)
+
+
 def chemical_dae(stoichiometry, directional_rates, initial, *, pssh_species=(),
                  equilibrium_reactions=(), transport=None, admissible=None):
     """Build a declared partition of a finite-rate species balance.
@@ -102,7 +151,10 @@ def chemical_dae(stoichiometry, directional_rates, initial, *, pssh_species=(),
     and reverse rate vectors in column order. Use zero reverse rates for
     irreversible reactions and select only reversible columns for equilibrium.
     Optional callbacks `transport(t, y, p)` and `admissible(t, y, p)` also
-    use the original species order. Supply independent state coordinates and
+    use the original species order. The default requires finite nonnegative
+    species. An explicit predicate replaces that default for callback rates.
+    RouteMassAction always retains its own physical checks.
+    Supply independent state coordinates and
     a consistent initial state on a locally regular constraint branch.
 
     PSSH neglects accumulation in the selected species rows. Partial
@@ -129,8 +181,16 @@ def chemical_dae(stoichiometry, directional_rates, initial, *, pssh_species=(),
     if not nx:
         raise ValueError("The coupled time integrator requires a differential coordinate")
     other = np.setdiff1d(np.arange(m), eq)
+    elimination = None
+    if isinstance(directional_rates, RouteMassAction):
+        if not np.array_equal(matrix, directional_rates.matrix):
+            raise ValueError("mass-action and balance stoichiometry must match")
+        if nx < n:
+            elimination = directional_rates._compile(basis, nx, pssh, eq, transport)
     basis, slow, balances, source = [
         jnp.asarray(a, dtype=initial.dtype) for a in (basis, slow, balances, matrix[:, other])]
+
+    domain = _species_domain(directional_rates, admissible)
 
     def net_rates(t, y, p):
         forward, reverse = directional_rates(t, y, p)
@@ -151,11 +211,16 @@ def chemical_dae(stoichiometry, directional_rates, initial, *, pssh_species=(),
     if nx == n:
         def full_rhs(t, y, p):
             return finite_source(t, y, p, net_rates(t, y, p))
-        options = {} if admissible is None else {"admissible": admissible}
-        return ChemicalPartition(ODEProblem(full_rhs, initial, **options), basis)
+        return ChemicalPartition(ODEProblem(full_rhs, initial, domain), basis)
+
+    # With equilibrium columns the basis rotates species. Center at the
+    # supplied state so its zeros survive both rotations. Pure PSSH is
+    # just a permutation and retains its original coordinates.
+    coordinates = _ordered_product(basis.T, initial) if len(eq) else basis.T @ initial
+    anchor = (initial, coordinates) if len(eq) else None
 
     def species(x, z):
-        return basis @ jnp.concatenate((x, z))
+        return _lift(basis, jnp.concatenate((x, z)), anchor)
 
     def rhs(t, x, z, p):
         y = species(x, z)
@@ -168,8 +233,10 @@ def chemical_dae(stoichiometry, directional_rates, initial, *, pssh_species=(),
             return rates[eq]
         return jnp.concatenate((balances @ finite_source(t, y, p, rates), rates[eq]))
 
-    coordinates = basis.T @ initial
-    options = {} if admissible is None else {
-        "admissible": lambda t, x, z, p: admissible(t, species(x, z), p)}
-    problem = DAEProblem(rhs, constraint, coordinates[:nx], coordinates[nx:], **options)
-    return ChemicalPartition(problem, basis)
+    if admissible is None or isinstance(directional_rates, RouteMassAction):
+        # Projection can erase a negative input, including a subnormal.
+        coordinates = jnp.where(_finite_nonnegative(initial), coordinates, jnp.nan)
+    problem = DAEProblem(rhs, constraint, coordinates[:nx], coordinates[nx:],
+                         admissible=lambda t, x, z, p: domain(t, species(x, z), p),
+                         elimination=elimination)
+    return ChemicalPartition(problem, basis, anchor)

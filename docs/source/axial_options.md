@@ -48,7 +48,7 @@ For the direct compiler, pass `inventory_stencil="oweno3"` with
 and `outlet="psu"`. A conflicting convection declaration raises an error.
 The returned `integrate.contract["transport"]` records the actual stencil.
 A compatible custom grid can declare a CircX stencil directly without an
-override. The four additional [TCAT entry points](https://github.com/gusmaogabriels/circx/blob/v0.2.3/examples/tcat/README.md#use-the-installed-axial-solvers-with-tcat-fit-040)
+override. The four additional [TCAT entry points](https://github.com/gusmaogabriels/circx/blob/v0.3.0/examples/tcat/README.md#use-the-installed-axial-solvers-with-tcat-fit-040)
 are for finite kinetics. A quasi-equilibrium or pseudo-steady-state
 hypothesis changes the model. Fit each declaration independently with
 consistent initial states and the same observation operator.
@@ -106,6 +106,54 @@ matrix to check the residual. Unexpected coupling, unsafe pivots and
 large backward error trigger a dense fallback. Neither solver can
 guarantee a reliable solution to a singular system. Compare the same
 accepted time grid when checking a frozen-controller derivative.
+
+## Validate physical states in adaptive integration
+
+By default, `build_integrator` checks finite states and screens new
+negative components. It evaluates the vector field on the corresponding
+zero faces. It retries if the field points inwards or the departure
+exceeds twice the estimated outward displacement over the step. This
+can shorten steps for signed equations. For a nonnegative initial state
+and an inward or tangent field on every face, the check preserves
+nonnegativity at the tested points provided the face signs are evaluated
+reliably. Cancellation in a user-supplied rate can change a computed
+sign. Write the rates in a numerically stable form.
+
+With autonomous three-stage Radau step doubling, the next step also
+accounts for the diagonal loss rates of components that are draining.
+A large diagonal near equilibrium alone does not force small steps.
+When a much faster component is quiet within the local error scale,
+the controller limits the relative change of resolved decays on grids
+with interior readings. These estimates guide proposals. Retain separate
+checks against time refinement for every requested output and sensitivity.
+The dense Newton solve places columns for rows without off-diagonal
+coupling last to reduce roundoff transfer from coupled equations.
+
+When the physical domain is known, specify it with a pure scalar Boolean
+predicate and `controller_ad="frozen"`. This replaces the default crossing
+test. For example, use `admissible=lambda t, y: jnp.all(y >= 0)` when every
+state is a concentration. Include site sums and carrier availability for
+problems with those constraints. A generic signed equation can start below
+zero or cross zero, so the solver cannot infer these constraints.
+
+This checks the initial state, converged collocation stages, intermediate
+endpoints of step doubling, the final proposed state and requested samples.
+A failed trial is discarded before any output is saved. The solver retries
+at a smaller step. Always require `finished` and the complete output count.
+Newton iterates can leave the domain before the root is accepted.
+
+For components starting at zero, positive stage slopes require a positive
+source at a stage. The solver also rejects a one-signed nonzero update
+from zero that rounds entirely to zero. If repeated retries exhaust the
+step budget at extreme scales, change the physical units consistently
+and convert the absolute tolerance with them.
+
+On devices that round tiny values to zero the guard also checks for a lost
+negative sign by scaling the stage calculation with a power of two. This
+can cost extra steps. It leaves the physical state untouched. For extreme
+tails verify the saved trajectory in independent coordinates. A stage check
+does not bound the interpolating polynomial between samples or ensure that
+the computed sensitivities have converged.
 
 ## Reproduce the timing and forcing checks
 

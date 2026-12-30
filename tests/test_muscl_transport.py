@@ -39,7 +39,7 @@ def _advect(nodes, kind, use_muscl=True):
 
 
 def test_smooth_advection_and_discontinuous_pulse():
-    with jax.experimental.enable_x64():
+    with jax.enable_x64():
         smooth = [_advect(n, "smooth")["error"] for n in (41, 81, 161, 321)]
         order = np.log2(np.array(smooth[:-1]) / np.array(smooth[1:]))
         assert order[-1] > 1.80
@@ -51,7 +51,7 @@ def test_smooth_advection_and_discontinuous_pulse():
 
 
 def test_convex_mixture_and_zero_outgoing_interior_component():
-    with jax.experimental.enable_x64():
+    with jax.enable_x64():
         c = jnp.array([[.65, .05], [.30, .5], [0., .8], [.5, .25], [.6, .1]])
         face = np.asarray(_muscl_faces(c, jnp.array([1., 1.1]), 1.))
         assert face[2, 0] == 0.
@@ -91,6 +91,6 @@ def _variable_velocity_error(nodes):
 
 
 def test_smooth_variable_velocity_interior_is_second_order():
-    with jax.experimental.enable_x64():
+    with jax.enable_x64():
         errors = [_variable_velocity_error(n) for n in (21, 41, 81)]
         assert np.min(np.log2(np.array(errors[:-1]) / errors[1:])) > 1.8

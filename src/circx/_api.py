@@ -5,7 +5,20 @@ from numbers import Integral
 from typing import Callable
 import jax
 import jax.numpy as jnp
-from .core.integration.finite_rate import FiniteRateResult, finite_rate_integrate
+from .core.integration.finite_rate import FiniteRateResult, _Elimination, finite_rate_integrate
+
+
+def _finite_nonnegative(values):
+    """Check stored concentrations, including subnormals even on flush-to-zero devices."""
+    values = jnp.asarray(values)
+    if values.dtype in (jnp.float32, jnp.float64):
+        integer = jnp.int32 if values.dtype == jnp.float32 else jnp.int64
+        bits = jax.lax.bitcast_convert_type(values, integer)
+        # Both signed zeros are valid.
+        nonnegative = (bits >= 0) | (bits == jnp.iinfo(integer).min)
+    else:
+        nonnegative = values >= 0
+    return jnp.all(jnp.isfinite(values) & nonnegative)
 
 
 def _finite_state(t, state, parameters):
@@ -36,7 +49,7 @@ def _finite_pair(t, x, z, parameters):
 
 
 @partial(jax.tree_util.register_dataclass,
-         data_fields=["initial_x", "initial_z"], meta_fields=["rhs", "constraint", "admissible"])
+         data_fields=["initial_x", "initial_z"], meta_fields=["rhs", "constraint", "admissible", "elimination"])
 @dataclass(frozen=True)
 class DAEProblem:
     """Regular semi-explicit index-one system x' = rhs(t,x,z,p), 0 = constraint(t,x,z,p).
@@ -45,12 +58,14 @@ class DAEProblem:
     dtype. Supply consistent initial values on the selected branch. The two
     callbacks return vectors shaped like x and z, respectively. The optional
     admissible(t,x,z,p) returns one Boolean. Result states concatenate x and z.
+    chemical_dae can supply an internal elimination plan for mass-action systems.
     """
     rhs: Callable
     constraint: Callable
     initial_x: object
     initial_z: object
     admissible: Callable = _finite_pair
+    elimination: _Elimination | None = None
 
     def __post_init__(self):
         if not all(callable(callback) for callback in (self.rhs, self.constraint, self.admissible)):
@@ -59,11 +74,23 @@ class DAEProblem:
 
 @dataclass(frozen=True)
 class BackwardEuler:
-    """Fixed-grid method. Root tolerances are not time-error tolerances."""
+    """Fixed-grid method. Root tolerances are not time-error tolerances.
+
+    scaling="auto" screens the coupled Jacobian and uses power-of-two
+    references for uneven row or column magnitudes in Newton and
+    implicit derivative solves. State references follow the
+    column maxima after division by the physical residual bounds. Final
+    row references normalize the resulting coefficients. Supply positive static
+    (state, row) references to override or None for the original path.
+    Failed operator checks or unsafe scaling fall back to raw
+    coordinates. Reduced route plans retain their own solver.
+    Supply all inputs, clocks and tolerances in consistent physical units.
+    """
     newton_iters: int = 12
     root_atol: object = 1e-10
     root_rtol: object = 1e-8
     constraint_atol: object = 1e-10
+    scaling: object = None
 
     def __post_init__(self):
         if isinstance(self.newton_iters, bool) or not isinstance(self.newton_iters, Integral):
@@ -87,11 +114,11 @@ def simulate(problem: ODEProblem | DAEProblem, parameters, *, grid,
     if not isinstance(method, BackwardEuler):
         raise TypeError("only BackwardEuler is registered for this interface")
     options = dict(newton_iters=method.newton_iters, root_atol=method.root_atol,
-                   root_rtol=method.root_rtol)
+                   root_rtol=method.root_rtol, scaling=method.scaling)
     if isinstance(problem, DAEProblem):
         return finite_rate_integrate(
             problem.rhs, problem.admissible, grid, problem.initial_x, parameters,
             constraint=problem.constraint, algebraic_initial=problem.initial_z,
-            constraint_atol=method.constraint_atol, **options)
+            constraint_atol=method.constraint_atol, elimination=problem.elimination, **options)
     return finite_rate_integrate(
         problem.rhs, problem.admissible, grid, problem.initial, parameters, **options)
