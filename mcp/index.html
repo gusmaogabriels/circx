@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connect to the circx MCP</title>
   <meta name="description" content="Connect to the circx MCP, run the CLI and numerical tests locally, and verify the paper's reference data.">
-  <link rel="alternate" type="application/json" href="../server.json" title="circx MCP metadata">
+  <link rel="alternate" type="application/json" href="https://circx-mcp-31437449809.us-east1.run.app/server.json" title="circx MCP metadata">
   <style>
     :root { color-scheme: light; font: 17px/1.55 Inter, system-ui, sans-serif; color: #193b3c; background: #fbfcfa; }
     * { box-sizing: border-box; }
@@ -42,56 +42,51 @@
       or <code>cstr</code>, then pass the returned <code>spec</code> to
       <code>validate_input</code>. Use <code>input_schema</code> to build your own model.</p>
     <h2 id="downloads">Install the circx CLI</h2>
-    <p>Download the <a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/circx-0.1.0-py3-none-any.whl#sha256=5f55e00fdb071633a33a7ad8fa0726070de3af3e7a361a91c771103486444e26" download>circx 0.1.0 wheel</a>.
-      In your Python environment, run these commands from the download directory.</p>
-    <pre><code>python -m pip install ./circx-0.1.0-py3-none-any.whl
-circx --version</code></pre>
-    <p><a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/circx-0.1.0.tar.gz#sha256=4e57a3d32750633a4c8ae8fd2451f09b555f8cbc6f30be2bf5d7280efabdd636" download>Source distribution</a>
-      and <a href="../qualification/ed4f5ff523659e1998694e985131c7379d3dadf6/SHA256SUMS" download>SHA-256 checksums</a>
-      for solver commit <code>ed4f5ff</code>.
-      <a href="https://github.com/gusmaogabriels/circx/releases/tag/v0.1.0">GitHub release</a> ·
-      <a href="https://doi.org/10.5281/zenodo.24916796">Zenodo version DOI</a></p>
-
-    <h2 id="run-locally">Run the examples and tests</h2>
-    <p>Install the pinned solver revision in a Python 3.12 virtual environment.</p>
-    <pre><code>git clone https://github.com/gusmaogabriels/circx.git
-cd circx
-git switch --detach ed4f5ff523659e1998694e985131c7379d3dadf6
-python -m pip install -c requirements/validation.txt '.[test]'</code></pre>
-    <p>Run these commands from that checkout. Each run creates a fresh directory for the trajectory and test reports.</p>
-    <pre><code>results_dir=$(mktemp -d)
-export JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu
-circx validate examples/inputs/oscillator.json
-circx simulate examples/inputs/oscillator.json --output "$results_dir/oscillator"
-python -m benchmarks.release.full_suite --output "$results_dir/tests"
-printf '%s\n' "$results_dir"</code></pre>
-
-    <h2 id="benchmarks">Replay the benchmarks</h2>
-    <p>The <a href="https://github.com/gusmaogabriels/circx/blob/ed4f5ff523659e1998694e985131c7379d3dadf6/benchmarks/harrick_isotope_switch/README.md">500 K Harrick isotope switch</a>
-      compares gas and surface label fractions with an independent analytic solution.</p>
-    <pre><code>python -m pytest -q tests/identifiability/test_harrick.py</code></pre>
-    <p>The <a href="https://github.com/gusmaogabriels/circx/blob/ed4f5ff523659e1998694e985131c7379d3dadf6/benchmarks/release/README.md">release benchmark</a>
-      checks solver trajectories against analytical and numerical references. Run the sweep on Linux from the same checkout.</p>
-    <pre><code>python -m pip install -c requirements/validation.txt scikit-sundae==1.2.0
-python -m benchmarks.release.run --sweep --output "$results_dir/trajectories.json"</code></pre>
+    <p>Use <code>cli_guide</code> to check the running solver version, exact commit and package hashes.
+      The <a href="https://circx-mcp-31437449809.us-east1.run.app/">live installation instructions</a>
+      follow the hosted release.</p>
+    <div id="active" hidden>
+      <p>Hosted solver <a id="release"></a> · <a id="checksums">SHA-256 checksums</a></p>
+      <pre><code id="install"></code></pre>
+      <p><a id="cli">CLI guide</a> · <a id="manual">Solver manual</a></p>
+    </div>
+    <h2 id="run-locally">Run examples and tests</h2>
+    <p>Use the checkout from <code>cli_guide</code>. Follow its example commands
+      for each model and its numerical checks for the matching test and benchmark instructions.</p>
 
     <h2 id="paper-references">Verify the paper references</h2>
     <p>The <a href="https://github.com/gusmaogabriels/circx/blob/ed4f5ff523659e1998694e985131c7379d3dadf6/examples/validation/README.md#identifiability-paper-replay">replay guide</a>
       identifies the frozen inputs used by the historical TCAT campaign at
       <code>25e2873</code>.
-      Check all 17 files from the root of the circx checkout.</p>
+      Use a separate checkout at <code>ed4f5ff523659e1998694e985131c7379d3dadf6</code>.
+      Check all 17 files from that checkout.</p>
     <pre><code>shasum -a 256 -c examples/validation/paper-reference-sha256.txt</code></pre>
     <p><a href="https://github.com/gusmaogabriels/circx/blob/ed4f5ff523659e1998694e985131c7379d3dadf6/examples/validation/paper-reference-sha256.txt">Manifest</a>
       SHA-256 <code>dbeea18bc4b053ed447b88cc04403969f73667f2a68eca0adb74dab2fbc0a7d1</code></p>
     <nav aria-label="Project resources">
       <a href="https://circx-mcp-31437449809.us-east1.run.app/mcp">Live endpoint</a>
-      <a href="../docs/0.1.0/agents.html#command-interface">CLI guide</a>
-      <a href="../docs/0.1.0/">Solver manual</a>
-      <a href="../server.json">Connection metadata</a>
-      <a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.gusmaogabriels%2Fcircx/versions/0.1.0">MCP Registry entry</a>
+      <a href="https://circx-mcp-31437449809.us-east1.run.app/server.json">Connection metadata</a>
     </nav>
   </main>
   <script>
+    async function showRelease() {
+      const response = await fetch('https://circx-mcp-31437449809.us-east1.run.app/server.json',
+        {credentials: 'omit', cache: 'no-store'});
+      if (!response.ok) return;
+      const {name, version} = await response.json();
+      if (name !== 'io.github.gusmaogabriels/circx' ||
+          typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) return;
+      const base = 'https://github.com/gusmaogabriels/circx/releases';
+      const release = document.getElementById('release');
+      release.textContent = version;
+      release.href = base + '/tag/v' + version;
+      document.getElementById('checksums').href = base + '/download/v' + version + '/SHA256SUMS';
+      document.getElementById('install').textContent = 'python -m pip install circx==' + version;
+      document.getElementById('cli').href = '../docs/' + version + '/agents.html#command-interface';
+      document.getElementById('manual').href = '../docs/' + version + '/';
+      document.getElementById('active').hidden = false;
+    }
+    showRelease().catch(() => console.warn('Read the current version with cli_guide.'));
     const button = document.getElementById('copy');
     const address = document.getElementById('endpoint');
     button.hidden = false;
