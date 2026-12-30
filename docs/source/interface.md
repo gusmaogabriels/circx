@@ -32,6 +32,33 @@ saved endpoints. Root tolerances control the algebraic defect and do not
 control time-discretization error. Refine the grid to assess temporal accuracy.
 For adaptive internal steps use the separate Python entry point below.
 
+## Optional scaling of coupled solves
+
+Set `method=crx.BackwardEuler(scaling="auto")` to let the solver choose
+numerical coordinates for each coupled Newton correction and implicit
+derivative. The default `scaling=None` keeps the original solver.
+
+The automatic mode uses the ordinary solve when row and column maxima
+lie between the square roots of the smallest normal and largest finite
+numbers, and the ratio of largest to smallest peak is at most
+`eps**(-1/4)` for the working precision. Otherwise it uses the physical
+residual tolerances and Jacobian to choose powers of two for state and row
+scales. This is a magnitude test. It cannot detect all ill-conditioned
+systems or select a physical branch.
+
+To bypass that screen, supply `scaling=(state_scales, row_scales)`.
+Each scale is a positive, finite, normal static scalar or a vector in
+differential then algebraic order. The scaled solve checks the factored
+operator and its transpose on a basis, which can be expensive. It falls
+back to the original coordinates if the scaling or factor checks fail.
+An active algebraic elimination plan keeps its own solver in automatic
+mode and rejects explicit scales.
+
+Keep callbacks, clocks and returned states in physical units. Convert
+absolute state and constraint tolerances with their rows when changing
+units. The solver cannot infer those conversions. Check time resolution
+and derivatives separately, especially for extreme right-hand sides.
+
 ## Semi-explicit index-one DAEs
 
 `DAEProblem` takes `rhs(t, x, z, p)` for the differential rate and
@@ -91,6 +118,21 @@ assert out.success
 gas, adsorbed, product = part.species_states(out.states).T
 ```
 
+By default, `chemical_dae` and `make_partition_screen` require finite,
+nonnegative species in the original order. Signed solver coordinates are
+allowed. For ordinary rate callbacks, supplying `admissible(t, y, p)`
+replaces this default. Include all required species and site checks in
+that predicate. The built-in `RouteMassAction` checks always apply in
+addition to any supplied predicate. An infeasible root can cause a failed
+step even when another branch is feasible. Check `success` and refine.
+
+For equilibrium partitions, use `part.species_states(out.states)` to
+recover concentrations. Each row uses the initial state or zero as its
+reference to reduce cancellation. The solver uses the same reconstruction
+for its domain check. The two formulas agree in exact arithmetic. Their
+rounded values can differ near a switch, where differentiation follows
+the selected formula. Use `part.species_velocity` for rates of change.
+
 Here partial equilibrium sets the forward and reverse adsorption rates equal.
 Gas and adsorbed inventories together still supply product. To test PSSH on
 the adsorbed species instead, use `pssh_species=[1]` and initialize at
@@ -126,6 +168,74 @@ condition and a locally independent, regular set of constraints. The existing
 `simulate` failure diagnostics apply. Check the reduced trajectory and the
 sensitivities of the intended measurements against the finite-rate calculation
 over feed changes.
+
+### Automatic elimination for mass action
+
+Supply `RouteMassAction` as the directional rate law to opt into a smaller
+nonlinear solve. For example, take reversible adsorption of A and conversion
+of the adsorbate to P. The second row counts occupied sites on a unit pool.
+The steady intermediate satisfies $10 A (1-I) = 11 I$.
+
+```python
+import circx as cx
+import jax
+import jax.numpy as jnp
+
+jax.config.update("jax_enable_x64", True)
+M = [[-1, 0], [1, -1], [0, 1]]
+law = cx.RouteMassAction(
+    M, lambda t, k: (k[:2], jnp.array([k[2], 0.])),
+    pools=[[0, 1, 0]], capacities=[1.],
+)
+part = cx.chemical_dae(M, law, [1., 10./21., 0.], pssh_species=[1])
+out = cx.simulate(part.problem, jnp.array([10., 1., 10.]), grid=jnp.linspace(0., 1., 101))
+assert out.success
+A, I, P = part.species_states(out.states).T
+assert jnp.max(abs(I - 10*A/(11 + 10*A))) < 1e-10
+```
+
+Construct the law once outside JIT. Use integer reaction columns on a
+common inventory basis. The compiler appends the implied vacancy rows
+`-pools @ M`, then reads reactant and product powers from negative and
+positive entries. Each power can be at most two. Pass variable coefficients
+through `coefficients(t, parameters)`. Coefficients, species and vacant
+sites must be nonnegative. Use the original callback interface for other
+rate laws, mixed unit conversions, or species that occur on both sides
+of a reaction and cancel out of its signed column.
+
+The same vacancy calculation feeds the rates and the domain check.
+It retains the low-order terms of each site balance to resolve small
+vacancies near saturation. A stored positive subnormal can round to zero
+during arithmetic. If that loss could use up the remaining sites, the
+domain check rejects the state. Use units that keep intermediate values
+in the normal floating-point range. The calculation takes quadratic work
+in the number of occupied terms per pool, counting each nonzero bit in
+an integer site count as one term.
+
+For kinetics affine in the algebraic variables, each trial at fixed
+differential state solves a linear system. This includes compatible
+combinations of PSSH and QE. When a transport callback and PSSH are both
+present, CircX retains the coupled solve. A transport source can introduce
+additional roots even when the reaction law is linear. For pure QE the
+constraints contain only reaction rates. The original constraints test
+every candidate.
+
+For nonlinear PSSH without transport, let $S$ contain the selected rows.
+An SVD of $S$ gives a basis $N$ for its right null space. The balanced
+rate vector has the form $r=N j$. The compiler inverts supported
+two-site exchanges, then reconstructs remaining linear coverages from
+the rate laws. A tree of affine relations in a single vacancy is solved
+by substitution and the site balance. A square linear block can instead
+use a dense solve. The remaining nonlinear equations determine $j$.
+This path requires independent balance rows, fewer routes than eliminated
+variables and one remaining nonlinear rate equation per route.
+
+Unsupported layouts use the coupled DAE. An invalid, stalled or inaccurate
+proposal gets one coupled attempt from the original seed. Each attempt
+has the configured Newton budget and `newton_steps` counts both. Initial
+consistency, admissibility, original residuals and regularity still apply.
+Derivatives use the original implicit equations. Compare on a regular
+physical branch, since several branches can share a small residual.
 
 ## Adaptive internal steps between observations
 
@@ -232,6 +342,40 @@ Call `register()` before preparing the fit, then pass, for example,
 `tcat_fit.axial_fit.prepare`. The name records the chemistry, the prescribed
 velocity law and a digest of the installed circx sources. Set the reactor's
 velocity to the same value. A mismatched velocity fails at preparation.
+
+#### Stiff finite inventory steps
+
+With JAX x64 and a positive iteration budget, the finite axial integrator
+screens the largest forward or reverse turnover per step against the
+requested absolute residual tolerance. The screen uses unit coverage, the
+gas activity at total concentration, the inventory conversion and float64
+epsilon. It chooses arithmetic and does not bound the error.
+
+When roundoff at that scale can exhaust the budget, the reaction step
+solves all kinetic extents together. It retains two float64 words through
+the state reconstruction and the full gas and surface balance checks.
+The inlet gas remains prescribed. No extra physical time step is taken.
+This branch supersedes the ordinary coverage seed and quadratic proposal.
+An inadmissible state or a failed residual check invalidates the trajectory.
+The implicit derivative follows the accepted extent equations at a regular
+root with the numerical branch and time grid fixed.
+
+For a single step, `integrate.reaction_step(C, theta, k)` returns
+`state_low` in gas then surface order for x64 finite solves. Its sum with
+the exported state defines the reaction state for the residual check.
+Use higher precision to inspect that sum. Transport, observation and the
+next interval take float64 fields. Recomputing a stiff residual using
+only those fields can exceed the tolerance even for a valid two-word
+root. For example, a unit step of reversible adsorption with equal
+forward and reverse rates of $2^{54}$ at unit prescribed activity and
+zero initial coverage gives coverage $2^{54}/(1+2^{55})$. Rounding to
+one half changes its balance residual to one half.
+
+The single-node helpers retain their original arithmetic. The screen
+applies to the batched reaction step in the integrator. As for compensated
+rates, use well-scaled inputs within the normal float64 range. This
+check does not establish root uniqueness, time or space resolution,
+or relative accuracy of a vanishing derivative.
 
 #### Optional compensated finite rates
 

@@ -341,6 +341,22 @@ the shortest experimental or forcing time you want to protect.
 The example uses 0.25 s. The two dimensionless cutoffs below are
 experiment-specific screening choices.
 
+For elementary mass action, use
+[`RouteMassAction`](interface.md#automatic-elimination-for-mass-action)
+as the rate law. Each trial compiles its own algebraic reconstruction.
+The original finite fit, screens, refits and error budgets still determine
+the selected partition. `SpatialDiscovery` repeats the local law with shared
+coefficients and independent pools across cells. Keep general callbacks for
+cell-specific coefficients. Try the prepared example from a checkout.
+
+```python
+from examples.inverse_reduction import run
+
+fit = run(automatic=True, prefill=True, routes=True)
+print(fit.pssh_species, fit.equilibrium_reactions)
+print(fit.trials[-1].fits[-1].targets)
+```
+
 For net rates $v=f-r$, additive transport $u$ and $F=Mv+u$, the full
 finite fit generates two families of proposals.
 
@@ -557,3 +573,53 @@ limits in force without a physical precision claim.
 - [Spatial discovery](spatial_discovery.md) checks a proposed constraint in every reactor cell.
 - [Simultaneous precision](precision_provider.md) computes statistical widths for calibrated affine Gaussian fits.
 - [Exact lumping](lumping.md) combines indistinguishable species in closed first-order networks.
+
+## Nonlinear uncertainty bounds
+
+Use `nonlinear_uncertainty` on the host when you have calibrated marginal
+Gaussian standard deviations and can bound the full model over parameter
+boxes. For example, take a nonnegative concentration measured in two
+channels. The instrument reports the concentration and its square.
+All quantities below use the instrument's calibrated units.
+
+```python
+import numpy as np
+import circx as cx
+
+def enclose(lo, hi):
+    left = np.array([lo[0], lo[0]**2])
+    right = np.array([hi[0], hi[0]**2])
+    return np.nextafter(left, -np.inf), np.nextafter(right, np.inf)
+
+region = cx.nonlinear_uncertainty(
+    [1., 1.], [0.01, 0.02], [0.], [2.], [enclose],
+    calibrated=True, atol=[0.001], alpha=0.05,
+)
+print(region.lower, region.upper)
+```
+
+Here each channel is monotone over the entire domain. For a general
+model, corners alone can miss interior extrema. Each callback must enclose
+every prediction, including rounding, throughout every box it receives.
+Include all nuisance coordinates and all plausible full models or grids.
+The domain must cover the true parameters. Supply `observation_error`
+for additional bounded observation bias and numerical error. A finite
+number of grid comparisons alone does not establish such a bound.
+
+The calculation uses a simultaneous Gaussian tail bound, allowing correlated
+readings. For a fixed experiment under the stated assumptions, the probability
+of reporting bounds that exclude a true coordinate is at most `alpha`.
+The result includes unresolved terminal boxes at the requested coordinate
+resolution `atol`. Search-bound contact, a missing interior witness or
+an exhausted subdivision budget raises `ValueError`. The cost can grow
+rapidly with dimension. The caller must justify calibration and the
+enclosures. This calculation cannot establish uniqueness of a rate vector.
+
+For selection use `region.provider(indices, widths, common=shift,
+numerical=reserve)` as the `precision` argument of `fit_partitions`.
+Supply indices in physical target order and requested half-widths and
+numerical allowances in those units. The callback
+`shift(data, reference, fits, species, reactions)` returns the common-parameter
+target shifts or bounds. Use the same readings and target definitions.
+The provider measures both fitted centers against the same outer bounds.
+Selection still requires the other fit and sensitivity checks.

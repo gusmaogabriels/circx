@@ -30,6 +30,33 @@ From a checkout with the test dependencies installed, run
 JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu python -m benchmarks.release.full_suite --output build/validation
 ```
 
+## JAX compatibility
+
+For repeatable release comparisons, keep the constraints in
+`requirements/validation.txt`. They pin both JAX packages to 0.8.2.
+Keep the wheel checksum, exact dependency versions, Python version, device
+and precision settings with each scientific comparison.
+
+To check compatibility with a newer JAX release, run the following
+commands from the checkout root with Python 3.11 or 3.12 and a fresh
+output directory. The script selects the latest stable JAX available
+for that interpreter. Check the version against PyPI before reporting
+compatibility with the latest release. A newer release may require a
+different Python version.
+
+```sh
+python -m pip install build
+python -m build
+bash scripts/check_latest_jax.sh dist/*.whl qualification/latest-jax
+```
+
+Use a clean `dist/` directory containing one wheel. The script creates a
+temporary environment and installs the selected JAX version with the
+wheel. A dependency conflict fails the check. The full CPU float64 test
+suite runs against the installed wheel. The output directory retains
+`installed.txt`, the test inventory and per-module reports. A passing run
+applies to those versions. The pinned release checks run independently.
+
 ## Reactor reference cases
 
 The E1, E8, Harrick and RWGS cases record their input conventions and

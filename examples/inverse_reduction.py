@@ -13,17 +13,19 @@ def initial(prefill):
     return np.array([0.6, 0.4, 0.4 * 1.4 / 4000, 0.0]) if prefill else np.zeros(4)
 
 
-def experiment(prefill=False):
+def experiment(prefill=False, *, routes=False):
     y0 = initial(prefill)
 
-    def rates(t, y, q):
-        a, b, i, _ = y
+    def coefficients(t, q):
         # Prepared at k=1.4. Ramp to the fitted frequency in the first 250 ms.
         k = jnp.exp(q[0])
         if prefill:
             k = 1.4 + (k - 1.4) * jnp.minimum(t / 0.25, 1.0)
-        forward = jnp.array([2000 * a, k * b, 4000 * i])
-        return forward, jnp.array([3000 * b, 0.0, 0.0])
+        return jnp.array([2000., k, 4000.]), jnp.array([3000., 0., 0.])
+
+    def rates(t, y, q):
+        f, r = coefficients(t, q)
+        return f * y[:-1], r * y[1:]
 
     def observe(grid, times, y, q, species, reactions):
         _, n = grid
@@ -37,7 +39,7 @@ def experiment(prefill=False):
 
     return cx.KineticDiscovery(
         M,
-        rates,
+        cx.RouteMassAction(M, coefficients) if routes else rates,
         y0,
         lambda grid: jnp.linspace(0.0, 2.0, grid[1] + 1),
         cx.BackwardEuler(root_atol=1e-12, root_rtol=1e-12, constraint_atol=1e-10),
@@ -54,7 +56,7 @@ def build(grid, species, reactions):
     return experiment()(grid, species, reactions)
 
 
-def inputs(*, screen=True, automatic=False, prefill=False):
+def inputs(*, screen=True, automatic=False, prefill=False, routes=False):
     # Independent dense backward Euler solve on a fixed 256-step grid.
     operator = np.array(
         [
@@ -81,7 +83,7 @@ def inputs(*, screen=True, automatic=False, prefill=False):
         profile=0.5,
         validation=0.25,
     )
-    model = experiment(prefill)
+    model = experiment(prefill, routes=routes)
     return dict(
         build=model if automatic else model.__call__,
         data=np.array(data),
@@ -97,8 +99,8 @@ def inputs(*, screen=True, automatic=False, prefill=False):
     )
 
 
-def run(*, screen=True, automatic=False, prefill=False):
-    return cx.fit_partitions(**inputs(screen=screen, automatic=automatic, prefill=prefill))
+def run(*, screen=True, automatic=False, prefill=False, routes=False):
+    return cx.fit_partitions(**inputs(screen=screen, automatic=automatic, prefill=prefill, routes=routes))
 
 
 if __name__ == "__main__":

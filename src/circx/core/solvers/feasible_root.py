@@ -59,7 +59,7 @@ def _root_gate(x, value, scales, admissible):
 
 
 def _solve_with_diagnostics(residual, initial, scales, admissible, iterations,
-                            early_stop):
+                            early_stop, linear_solve=jnp.linalg.solve):
     """One solve, with sidecar counters; no second nonlinear solve or trace."""
     zero = jnp.array(0, dtype=jnp.int32)
     # x, correction attempts, accepted moves, damped moves, selected-index sum,
@@ -69,7 +69,7 @@ def _solve_with_diagnostics(residual, initial, scales, admissible, iterations,
     def correction(carry, value):
         x, steps, accepted, damped, index_sum, stopped = carry
         jacobian = jax.jacfwd(residual)(x)
-        delta = jnp.linalg.solve(jacobian, -value)
+        delta = linear_solve(jacobian, -value)
         candidates, scores = _trial_candidates(
             residual, x, value, jacobian, delta, scales)
         feasible = jax.vmap(admissible)(candidates)
@@ -120,6 +120,15 @@ def _solve_with_diagnostics(residual, initial, scales, admissible, iterations,
         'status': cast(jnp.where(valid, 0, jnp.where(finite, 1, 2))),
     }
     return jnp.where(admissible(x), x, jnp.full_like(x, jnp.nan)), diagnostics
+
+
+def _validate_iterations(seed, iterations):
+    if seed.ndim != 1 or seed.dtype not in (jnp.dtype('float32'), jnp.dtype('float64')):
+        raise TypeError('diagnostic/early-stop roots require a flat float32/float64 seed')
+    precision = 24 if seed.dtype == jnp.dtype('float32') else 53
+    maximum = min((2**precision)//14, (2**31-1)//14)
+    if isinstance(iterations, bool) or not isinstance(iterations, Integral) or not 0 <= iterations <= maximum:
+        raise ValueError('iterations must be a nonnegative static integer with exactly representable counters')
 
 
 def feasible_root(residual, seed, scales, admissible, *, iterations=40,
@@ -175,12 +184,7 @@ def feasible_root(residual, seed, scales, admissible, *, iterations=40,
     if not isinstance(has_aux, bool) or not isinstance(early_stop, bool):
         raise TypeError('has_aux and early_stop must be static booleans')
     if has_aux or early_stop:
-        if seed.ndim != 1 or seed.dtype not in (jnp.dtype('float32'), jnp.dtype('float64')):
-            raise TypeError('diagnostic/early-stop roots require a flat float32/float64 seed')
-        precision = 24 if seed.dtype == jnp.dtype('float32') else 53
-        maximum = min((2**precision)//14, (2**31-1)//14)
-        if isinstance(iterations, bool) or not isinstance(iterations, Integral) or not 0 <= iterations <= maximum:
-            raise ValueError('iterations must be a nonnegative static integer with exactly representable counters')
+        _validate_iterations(seed, iterations)
         def diagnosed_solve(initial):
             return _solve_with_diagnostics(residual, initial, scales, admissible,
                                            int(iterations), early_stop)

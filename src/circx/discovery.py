@@ -5,7 +5,7 @@ from ._version import __version__
 def capabilities():
     return {
         "schema_version": "1", "package": "circx", "version": __version__,
-        "release_status": "initial release",
+        "release_status": "pre-1.0" if __version__.startswith("0.") else "1.0 or later",
         "python": {
             "simulate": {"problem": "ODEProblem", "problems": ["ODEProblem", "DAEProblem"],
                          "state": "flat real vector",

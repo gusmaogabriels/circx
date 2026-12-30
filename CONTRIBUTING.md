@@ -80,3 +80,36 @@ merged tree with the tested tree before preparing a release.
    with the published tag. It verifies the GitHub wheel and source archive and
    uploads each file still missing on PyPI. A retry checks existing SHA-256
    hashes before continuing. [PyPI trusted publisher setup](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+
+## Synchronize the standalone MCP
+
+Use a trusted checkout of this repository on a dedicated operator host.
+Run the following preview after the approved stable release, PyPI distributions
+and versioned documentation are available. It needs Python 3.11+, GitHub CLI
+with public read access and a fresh local state directory.
+
+```sh
+python3 -IB scripts/sync_mcp.py --state "$PREVIEW" --tag "$TAG"
+```
+
+The preview checks the public project identity, latest stable release,
+annotated tag on main, GitHub checksums, PyPI hashes and versioned CLI guide.
+It reads examples by full commit ID. It writes a local handoff only.
+Keep the paper checkout and checksum independent of release synchronization.
+
+After approval, the operator may point `--worker` at a trusted local executable
+and use `--interval 900` without a fixed tag. The poller picks up the latest
+published release, including ones published by the local workflow. It waits
+for pending PyPI files and documentation. No new GitHub Actions job runs.
+Keep the state directory persistent with a single operator. Supervise the
+process and alert on nonzero exit. An incomplete promotion leaves an
+in-progress record for manual review. A repeated pin is idempotent, and
+a changed pin or downgrade requires investigation.
+
+The worker takes the bundle directory as its sole argument. It must recheck
+the pin, deploy by digest to an isolated revision, verify the MCP version,
+guide, capabilities, examples and validation, promote, then verify public
+traffic. Restore the previous revision if the public check fails. On success
+write verified.json with the original pin (release.json excluding examples),
+public_verified set to true and the rollout receipt. Store credentials only
+on the operator host. Publishing registry metadata remains a separate approval.

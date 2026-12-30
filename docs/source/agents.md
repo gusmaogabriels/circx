@@ -11,13 +11,31 @@ Call `cli_guide` for the solver revision and local commands. Call `example_input
 with `{"name": "oscillator"}` and pass the returned `spec` to `validate_input`.
 The local CLI example below runs the same oscillator. [Connection guide](https://gusmaogabriels.github.io/circx/mcp/)
 
+### Check the solver version
+
+Hosted validation, local simulations and catalog discovery have separate
+release schedules. Installing CircX leaves hosted services unchanged.
+Compare the solver version and revision from the hosted `cli_guide` with
+`circx capabilities` on your machine. If versions differ, use the matching
+local CLI to validate and run the model. A server's own version can differ
+from the solver it calls.
+
+- **Hosted CircX** provides examples, validation and command guidance.
+  Use public or synthetic inputs only.
+- **Local CircX adapter** supports simulation and trajectory readback over
+  standard input and output. If you have the separate `circx-mcp` adapter,
+  run `circx-mcp --cli /path/to/circx --runs-dir ./runs --print-config`
+  with the intended executable. Check its `capabilities` before solving.
+- **Catalog discovery** links to released CircX packages. Check the package
+  pin returned by the catalog before following its installation guide.
+
 ## Command interface
 
 Install the release on the machine where you want the results. Download the example input from the matching tag into a fresh working directory.
 
 ```sh
-python -m pip install circx==0.2.3
-curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.2.3/examples/inputs/oscillator.json
+python -m pip install circx==0.3.0
+curl -fsSLO https://raw.githubusercontent.com/gusmaogabriels/circx/v0.3.0/examples/inputs/oscillator.json
 ```
 
 Installing circx provides the `circx` command. You can also invoke it with `python -m circx`.
@@ -47,7 +65,7 @@ history, not only the process exit code.
 
 ## Verify paper references
 
-Clone the tagged source with `git clone --branch v0.2.3 https://github.com/gusmaogabriels/circx.git`. From the checkout root, verify the 17 campaign file hashes and run the two
+Clone the tagged source with `git clone --branch v0.3.0 https://github.com/gusmaogabriels/circx.git`. From the checkout root, verify the 17 campaign file hashes and run the two
 Harrick regression tests.
 
 ```sh

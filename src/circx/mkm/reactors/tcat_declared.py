@@ -169,6 +169,11 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
     diagonal gas exchange. This requires the inventory path and an empty QE
     set. All forward and reverse slots remain live, including derived slots.
 
+    In x64, high turnover can select coupled two-word reaction extents
+    before either inlet or interior is solved. The reaction_step diagnostic
+    state_low is the low word in gas then surface order. The raw certificate
+    refers to the pair. Transport and saved fields use the exported word.
+
     inventory_stencil selects an explicit high-resolution reconstruction
     for an upwind2 grid supplied by TCAT. Only inventory transport supports
     this override. The resolved name is recorded in integrate.contract.
@@ -526,7 +531,7 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         expand = -(C[1:]/bed.void_fraction)*(u_in/inert_local[1:]*grad_total)[:, None]
         return drift+expand
 
-    def react(C, theta, k, step=dt):
+    def ordinary_reaction(C, theta, k, step=dt):
         if inventory:
             inlet = node.step(C[0], theta[0], k, step, beta, divisor)
             def interior(c, t):
@@ -567,6 +572,24 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
                     kinetic_extent=result['kinetic_extent'],
                     equilibrium_extent=result['equilibrium_extent'],
                     constraint_at_inventory_update=result['constraint_at_inventory_update'])
+
+    react = ordinary_reaction
+    if kinetic_only and iterations and jax.config.x64_enabled:
+        from ._coupled_extents import build_extents
+        gas_scale = 1. / float(total) if basis == 'mole_fraction' else (
+            float(rt) if basis == 'partial_pressure' else 1.)
+        risk, correct = build_extents(steps, gas_index, Gk, Sk, beta, divisor, gas_scale,
+                                      total, basis, domain, iterations, residual_atol,
+                                      slots, log_speed_steps)
+
+        def react(C, theta, k, step=dt):
+            def ordinary():
+                result = ordinary_reaction(C, theta, k, step)
+                result['state_low'] = jnp.zeros_like(jnp.column_stack((C, theta)))
+                return result
+            if C.dtype != jnp.float64:
+                return ordinary()
+            return jax.lax.cond(risk(k, step), lambda: correct(C, theta, k, step), ordinary)
 
     def transport(C, inlet_mid, fraction):
         if inventory:
@@ -727,6 +750,8 @@ def compile_axial_integrator(mech, bed, grid, operators, velocity='psu-variable'
         if kinetic_only:
             integrate.contract.update(operator='rk2-finite-be-rk2', node_root_route='kinetic',
                                       rate_precision=rate_precision)
+            if iterations and jax.config.x64_enabled:
+                integrate.contract['extent_correction'] = 'turnover-screened-two-word'
         if rate_precision == 'adaptive':
             integrate.contract['rate_rtol'] = rate_rtol
             integrate.rate_mask = lambda C, theta, k: guarded.mask(theta, activity(C), k[:slots])

@@ -1,7 +1,7 @@
 """Incremental chemical partitions for a fixed Gaussian inverse experiment."""
 
-from copy import copy
-from dataclasses import dataclass, fields
+from copy import copy, deepcopy
+from dataclasses import dataclass, fields, replace
 from fractions import Fraction
 from functools import lru_cache
 from typing import NamedTuple
@@ -13,6 +13,7 @@ import numpy as np
 from ...measurements import _positive, _real
 from ...uncertainty import physical_uncertainty
 from . import _compiled
+from .axial import COMMON_CHECKS, AxialEvidence
 from .discovery import KineticDiscovery, Nomination
 
 
@@ -150,6 +151,8 @@ class ReductionTrial:
     refit_attempted: bool
     rechecked: tuple[Nomination, ...] = ()
     precision: PrecisionCheck | None = None
+    common: dict | None = None
+    axial: AxialEvidence | None = None
 
 
 @dataclass(frozen=True)
@@ -420,6 +423,8 @@ def fit_partitions(
     batch=False,
     precision=None,
     optimizer=None,
+    early_checks=None,
+    axial_check=None,
 ):
     """Greedily test joint QE and PSSH partitions against the original MLE.
 
@@ -442,6 +447,11 @@ def fit_partitions(
     follow grids in order. Reference always denotes the original finite fits.
     With screen=False, attempt refits even after preliminary budget violations
     for timing comparisons. The same acceptance limits always apply.
+    early_checks restricts which common checks can skip a refit. By default
+    every common violation does. A frozen subset is useful for auditing
+    early exits. axial_check(data, grids, reference, trial) receives copies of
+    otherwise passing joint proposals. Return AxialEvidence for the complete
+    experiment. Any missing or failed item prevents changing the parent.
     """
     if precision is not None and not callable(precision):
         raise ValueError("precision must be callable")
@@ -449,6 +459,18 @@ def fit_partitions(
         raise ValueError("batch and compiled must be booleans")
     if type(screen) is not bool:
         raise ValueError("screen must be a boolean")
+    if axial_check is not None and not callable(axial_check):
+        raise ValueError("axial_check must be callable")
+    if early_checks is None:
+        early_checks = COMMON_CHECKS if screen else ()
+    else:
+        early_checks = tuple(early_checks)
+        if (
+            not screen
+            or any(type(k) is not str or k not in COMMON_CHECKS for k in early_checks)
+            or len(set(early_checks)) != len(early_checks)
+        ):
+            raise ValueError("early_checks requires distinct common checks and screen=True")
     if optimizer is None:
         optimizer = "newton" if compiled else "hybrid"
     if optimizer not in ("newton", "hybrid"):
@@ -503,6 +525,9 @@ def fit_partitions(
             raise ValueError("vary one grid axis at a time")
     if "time" not in axes or (nx > 1 and "space" not in axes):
         raise ValueError("missing independent refinement grids")
+
+    if axial_check is not None and "space" not in axes:
+        raise ValueError("axial_check requires independent spatial refinement")
 
     def indices(seq):
         seq = tuple(seq)
@@ -571,7 +596,8 @@ def fit_partitions(
             offsets,
             limits,
             rcond,
-            screen,
+            early_checks,
+            axial_check,
             kernels,
             precision,
         )
@@ -591,7 +617,8 @@ def _search(
     offsets,
     limits,
     rcond,
-    screen,
+    early_checks,
+    axial_check,
     kernels,
     precision,
 ):
@@ -621,6 +648,7 @@ def _search(
             s = species + (i,) if kind == "PSSH" else species
             r = reactions + (i,) if kind == "QE" else reactions
             changes = {}
+            common = None
             attempted = False
             fits = ()
             rechecked = ()
@@ -636,7 +664,8 @@ def _search(
                     for x in points:
                         _signals(changes, a.evaluate(x), b.evaluate(x), rcond)
                 failed = failures(changes)
-                if not failed or not screen:
+                common = changes.copy()
+                if not any(k in early_checks for k in failed):
                     attempted = True
                     fits = tuple(
                         m.fit(p.parameters, profiles, f.anchors)
@@ -681,9 +710,21 @@ def _search(
                 OverflowError,
             ) as exc:
                 failed = (str(exc) or type(exc).__name__,)
-            history.append(
-                ReductionTrial(s, r, option, fits, changes, failed, attempted, rechecked, check)
+            record = ReductionTrial(
+                s, r, option, fits, changes, failed, attempted, rechecked, check, common
             )
+            if not failed and axial_check is not None:
+                # Validation errors abort the search. A callback cannot change
+                # fitted parameters, erase an earlier veto or promote a failed solve.
+                evidence = axial_check(
+                    deepcopy(full[-1].data), grids, deepcopy(base), deepcopy(record)
+                )
+                if type(evidence) is not AxialEvidence:
+                    raise TypeError("axial_check must return AxialEvidence")
+                failed = tuple(f"axial violation: {k}" for k in evidence.violations)
+                failed += tuple(f"axial unresolved: {k}" for k in evidence.missing)
+                record = replace(record, axial=evidence, failures=failed)
+            history.append(record)
             if not failed:
                 species, reactions, current = s, r, fits
                 options.remove(option)

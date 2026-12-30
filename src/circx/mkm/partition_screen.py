@@ -5,7 +5,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from .chemical_dae import chemical_dae
+from .._api import _finite_nonnegative
+from .chemical_dae import _species_domain, chemical_dae
 
 
 class PartitionAssessment(NamedTuple):
@@ -40,6 +41,7 @@ def make_partition_screen(stoichiometry, directional_rates, initial, *, pssh_spe
     partition = chemical_dae(stoichiometry, directional_rates, initial, pssh_species=pssh_species,
                              equilibrium_reactions=equilibrium_reactions, transport=transport,
                              admissible=admissible)
+    domain = _species_domain(directional_rates, admissible)
     matrix = np.asarray(stoichiometry, dtype=float)
     scales = np.broadcast_to(np.asarray(state_scales, dtype=float), (matrix.shape[0],))
     if not np.all(np.isfinite(scales) & (scales > 0)):
@@ -78,9 +80,8 @@ def make_partition_screen(stoichiometry, directional_rates, initial, *, pssh_spe
         chem = matrix @ (fwd - rev)
         total = flow + chem
         passed = (jnp.isfinite(horizon) & (horizon > 0) & jnp.all(jnp.isfinite(y))
-                  & jnp.all(jnp.isfinite(total)) & jnp.all((fwd >= 0) & (rev >= 0)))
-        if admissible is not None:
-            passed = passed & jnp.all(admissible(t, y, p))
+                  & jnp.all(jnp.isfinite(total)) & _finite_nonnegative(fwd)
+                  & _finite_nonnegative(rev) & jnp.all(domain(t, y, p)))
         pssh_decay = qe_decay = jnp.array(jnp.inf, dtype=y.dtype)
         if pssh_species:
             def storage(displacement):
@@ -107,7 +108,7 @@ def make_partition_screen(stoichiometry, directional_rates, initial, *, pssh_spe
                       & (qe_decay * horizon >= min_decay_times))
 
         def constraints(displacement):
-            coords = basis.T @ (y + scales * displacement)
+            coords = partition._coordinates(y + scales * displacement)
             return partition.problem.constraint(t, coords[:nx], coords[nx:], p)
         rows = jax.jacfwd(constraints)(jnp.zeros_like(y))
         norms = jnp.linalg.norm(rows, axis=1, keepdims=True)

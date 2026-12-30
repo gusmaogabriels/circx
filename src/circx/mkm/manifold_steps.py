@@ -52,10 +52,11 @@ def make_manifold_stepper(partition, method=None, *, max_attempts=4096, loop="wh
     if isinstance(partition, ChemicalPartition):
         problem = partition.problem
         coordinates = partition.species_states
+        displacement = partition._species_change
         velocity = partition.species_velocity
     elif isinstance(partition, (ODEProblem, DAEProblem)):
         problem = partition
-        coordinates = jnp.asarray
+        coordinates = displacement = jnp.asarray
         def velocity(t, state, parameters):
             return _state_velocity(problem, t, state, parameters)
     else:
@@ -121,7 +122,7 @@ def make_manifold_stepper(partition, method=None, *, max_attempts=4096, loop="wh
                 end = jnp.where(h >= remaining, goal, step.time + h)
                 candidate, ok = trial_endpoint(step.state, step.time, end, parameters)
                 ratio = jax.lax.cond(ok,
-                    lambda: jnp.max(jnp.abs(coordinates(candidate - step.state)) / change),
+                    lambda: jnp.max(jnp.abs(displacement(candidate - step.state)) / change),
                     lambda: jnp.asarray(jnp.inf, dtype))
                 accepted = ok & jnp.isfinite(ratio) & (ratio <= 1 + 1e-10)
                 def accept():
