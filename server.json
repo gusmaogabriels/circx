@@ -3,7 +3,7 @@
   "name": "io.github.gusmaogabriels/circx",
   "title": "circx",
   "description": "Discover the circx CLI, load reactor and oscillator examples, and validate numerical model inputs.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "websiteUrl": "https://github.com/gusmaogabriels/circx",
   "remotes": [
     {
