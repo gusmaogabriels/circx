@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Correct finite variance estimates for targets that depend on unobserved parameter combinations. A small projection error after rescaling can no longer override the new [row-space check](docs/source/measurements.md#checking-rank-deficient-fits). All four uncertainty methods use the check. Existing full-rank calls and the public signature are unchanged.
+- Explain how to supply exact cancellations in target derivatives, account for correlated measurements and check a reduction at the observation times and exposures of interest.
+
+[Compare changes since 0.3.0](https://github.com/gusmaogabriels/circx/compare/v0.3.0...v0.3.1)
+
 ## 0.3.0
 
 - Check stiff finite gas and surface steps using coupled two-word reaction extents in x64. The [reaction certificate](docs/source/interface.md#stiff-finite-inventory-steps) includes the low word. Saved transport fields remain float64.

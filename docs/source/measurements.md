@@ -265,8 +265,9 @@ import numpy as np
 import circx as cx
 
 T = np.array([350., 410., 480.])
-D = 8.314 * np.array([[.410, 0.], [1., 1.]])
-targets = np.array([[1., 0.], [0., 1.], [1., -.410]]) @ D
+# Form the exact cancellation in the third target before scaling.
+D = np.array([[.410, 0.], [1., 1.]])
+targets = (np.array([[1., 0.], [0., 1.], [1., -.410]]) @ D) * 8.314
 W = np.column_stack((1 - 410 / T, np.ones_like(T))) / .1
 u = cx.physical_uncertainty(
     W, targets, method="whitened_jacobian", score=np.zeros(2), rcond=1e-7
@@ -303,14 +304,32 @@ Numerical rank excludes singular values at or below
 $8\epsilon\max(m,n)s_{\max}$ for a whitened matrix of shape $m$ by $n$.
 For a supplied information matrix the analogous floor applies to its
 eigenvalues before taking square roots. Here $\epsilon$ is float64 machine
-precision. For exactly zero columns of the input matrix, relative target
-leakage must also be at most $8n\epsilon$, where $n$ is the number of
-parameters. This allows cancellation at roundoff in derived targets such
-as $H-T_0 S$ while rejecting larger unsupported components. For example,
-observing only $x$ cannot determine $x+y$, even after writing $y=10^{-11}q$.
-For other directions the numerical test treats leakage below `null_tol`
-as negligible. A known nonzero component along any exact null direction
-precludes a finite linearized variance even when the numerical test misses it.
+precision.
+
+### Checking rank-deficient fits
+
+Suppose a measurement determines $x+y$ and the target is $x$.
+Changing the parameters by $(h,-h)$ preserves the reading for every
+$h$ and changes the target. Writing $y=sq$ with a small positive $s$
+can make the projection error for $x$ arbitrarily small. The variance
+of $x$ must still be unresolved.
+
+At each deficient cutoff, a target that passes the numerical `null_tol`
+test also needs a representation by the retained number of independent
+input rows. CircX selects representative rows by pivoting on the retained
+left singular vectors (eigenvectors for information matrices). It tests
+the target against their span with integer elimination on the original
+binary64 entries. This additional host calculation can cost more for a
+large deficient system. A failed check withholds finite covariance.
+Increasing `null_tol` cannot bypass it.
+
+A small nonzero derivative may indicate a real dependence or roundoff
+in a symbolic cancellation. CircX treats the supplied values literally.
+As in the thermal example above, evaluate an analytically known zero
+before applying a unit conversion. Avoid zeroing small derivatives by
+magnitude. The check can conservatively reject a target if the data are
+rounded or the selected rows do not span it. It cannot recover a
+dependence lost before the call or establish nonlinear identifiability.
 
 Compare fits in a common dimensionless basis. For a fixed nonsingular linear
 map $q=Tz$, transform the whitened Jacobian and target rows to $J_q T$ and
@@ -319,6 +338,13 @@ $T^\mathsf{T}I_q T$. A nonlinear map also adds score-dependent terms to
 the observed Hessian away from a stationary point. Evaluate derivatives
 directly in the reference basis when possible. A coordinate change cannot
 recover digits already lost in a poorly scaled Jacobian or Gram matrix.
+
+For correlated measurements with fixed positive definite covariance
+$C$, whiten residuals and their Jacobian with the same factor. For
+example, use `np.linalg.solve(np.linalg.cholesky(C), J)` for the
+Jacobian. Include shared errors across replicates in $C$. If the noise
+parameters are estimated, include them in the likelihood and information
+matrix. Check interval coverage separately under plausible noise models.
 
 ## Which kinetic steps can be simplified during fitting?
 
@@ -480,6 +506,13 @@ model must itself pass refinement. For manual proposals in the empty cell
 fits disagree by 0.525 in profile penalty, exceeding the 0.5 limit. With
 256 and 512 steps the intermediate PSSH and reversible QE pass together.
 Changing the slower species to PSSH fails the signal and extent limits.
+
+Check every required observable on its actual exposure windows. A
+fast equilibrium can preserve late concentrations while changing early
+transfer rates. Include those rates in the comparison if they matter.
+A successful final state alone gives no accuracy guarantee between
+samples. Refine the original and reduced trajectories at the same
+physical times and compare derivatives as well as values.
 
 Pass the selected index tuples to `chemical_dae`. Validation predictions
 enter selection, so reserve separate data for an independent final test.

@@ -9,11 +9,11 @@ you a number to check after your first solve.
 In a Python 3.11 or newer environment, install the release used in this manual.
 
 ```sh
-python -m pip install circx==0.3.0
+python -m pip install circx==0.3.1
 circx --version
 ```
 
-The version command prints `0.3.0`.
+The version command prints `0.3.1`.
 
 CircX requires JAX and jaxlib 0.8.2 or newer. Let the
 installer select a compatible pair for your Python version. For repeatable

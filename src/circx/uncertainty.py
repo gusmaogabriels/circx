@@ -1,6 +1,7 @@
 """Local uncertainty for physical targets of an interior fit."""
 
 from dataclasses import dataclass
+from math import gcd
 
 import numpy as np
 
@@ -25,6 +26,47 @@ class TargetUncertainty:
         return int(self.ranks[1])
 
 
+def _row_support(matrix, left, targets):
+    """Test exact row-space membership of the supplied binary64 values.
+
+    Each row can be multiplied by a power of two to obtain integers.
+    Divide out common factors after each elimination to limit growth.
+    This check only vetoes otherwise eligible rank-deficient estimates.
+    """
+    # Select independent observations on the retained left subspace.
+    # Using every row can restore a discarded direction through roundoff
+    # in a Gram matrix. Pivot on leverage, deflating one direction at a time.
+    directions = left.copy()
+    basis = {}
+
+    def reduce_row(row):
+        parts = [float(x).as_integer_ratio() for x in row]
+        denominator = max(d for _, d in parts)
+        values = [n * (denominator // d) for n, d in parts]
+        for pivot, vector in basis.items():
+            if values[pivot]:
+                a, b = vector[pivot], values[pivot]
+                values = [a * x - b * y for x, y in zip(values, vector, strict=True)]
+                factor = gcd(*values)
+                if factor == 0:
+                    return None
+                values = [x // factor for x in values]
+        return values if any(values) else None
+
+    for _ in range(left.shape[1]):
+        norms = np.linalg.norm(directions, axis=1)
+        i = np.argmax(norms)
+        vector = reduce_row(matrix[i])
+        if vector is None or norms[i] == 0:
+            return np.zeros(len(targets), dtype=bool)
+        pivot = next(j for j, value in enumerate(vector) if value)
+        basis[pivot] = vector
+        u = directions[i] / norms[i]
+        directions -= (directions @ u)[:, None] * u
+        directions[i] = 0
+    return np.array([reduce_row(row) is None for row in targets])
+
+
 def physical_uncertainty(
     matrix,
     target_jacobian,
@@ -47,8 +89,9 @@ def physical_uncertainty(
 
     rcond is relative to the largest singular value, even for information.
     A target must be estimable at all three cutoffs to receive finite
-    covariance. For exactly zero input columns, the relative leakage
-    tolerance is capped at the target gradient's roundoff scale.
+    covariance. For deficient ranks, a target must also belong to the
+    exact span of representative float64 input rows. Encode known
+    cancellations analytically before passing target derivatives.
     Unsupported diagonals are infinite and cross terms are NaN.
     """
     M = _real(matrix, "matrix")
@@ -73,7 +116,7 @@ def physical_uncertainty(
         raise ValueError("uncertainty requires a stationary interior fit")
 
     if method == "whitened_jacobian":
-        _, s, vt = np.linalg.svd(M, full_matrices=False)
+        left, s, vt = np.linalg.svd(M, full_matrices=False)
         s[s <= 8 * np.finfo(float).eps * max(M.shape) * s[0]] = 0
         s = np.pad(s, (0, M.shape[1] - len(s)))
     elif method in ("observed", "expected", "gauss_newton"):
@@ -89,6 +132,7 @@ def physical_uncertainty(
         eig[eig <= floor] = 0
         s = np.sqrt(eig[::-1])
         vt = vectors.T[::-1]
+        left = vt.T
     else:
         raise ValueError("unknown information method")
     s *= np.sqrt(count)
@@ -107,15 +151,16 @@ def physical_uncertainty(
         return np.linalg.norm(residual, axis=1) / np.linalg.norm(normalized, axis=1)
 
     errors = np.array([leakage(r) for r in ranks])
-    # A zero column gives a coordinate null vector without an SVD. Allow
-    # cancellation error in composed targets such as H - T*S at a pivot.
-    structural = normalized[:, np.all(M == 0, axis=0)]
-    roundoff = 8 * np.finfo(float).eps * D.shape[1]
-    unsupported = np.linalg.norm(structural, axis=1) > (
-        roundoff * np.linalg.norm(normalized, axis=1)
-    )
-    estimable = (errors[1] <= tol) & ~unsupported
-    stable = np.all(errors <= tol, axis=0) & ~unsupported
+    eligible = errors <= tol
+    # Use unnormalized float64 rows. Normalization can erase a coefficient.
+    for rank in np.unique(ranks[ranks < M.shape[1]]):
+        rows = ranks == rank
+        candidates = eligible[rows].any(axis=0)
+        if candidates.any():
+            supported = _row_support(M, left[:, :rank], D[candidates])
+            eligible[np.ix_(rows, candidates)] &= supported
+    estimable = eligible[1]
+    stable = eligible.all(axis=0)
     r = ranks[1]
     if np.linalg.norm((vt[:r] @ (count * g)) / s[:r]) > limit:
         raise ValueError("nonstationary score in retained uncertainty units")
